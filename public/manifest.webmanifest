@@ -1,0 +1,18 @@
+{
+  "name": "Almanaque - Diagnóstico FTTH de Campo",
+  "short_name": "Almanaque",
+  "description": "Localização de atenuação e defeitos ópticos em campo com base nos endereços de clientes FTTH/GPON.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,1160 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState, useRef } from "react";
+import { 
+  Plus, Trash2, Database, Network, Activity, BarChart3, ListFilter, MapPin, 
+  ShieldCheck, ArrowLeft, Settings2, Copy, UserX, Smartphone, CloudUpload,
+  Lock, Unlock, Download, Upload, FolderUp, KeyRound, ShieldAlert, CheckCircle2,
+  TrendingUp, Sparkles, X, Search, ChevronDown, ChevronUp, MoreVertical, Clock
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Toaster, toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { HierarchyManager } from "@/components/noc/HierarchyManager";
+import { CityDashboard } from "@/components/noc/CityDashboard";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DataUploader } from "@/components/noc/DataUploader";
+import { FiltersBar, type StatusFilter, type SignalFilter, type SortKey } from "@/components/noc/FiltersBar";
+import { ClientTable } from "@/components/noc/ClientTable";
+import type { MigrationTarget } from "@/components/noc/ClientTable";
+import { CascadePanel } from "@/components/noc/CascadePanel";
+import { PonHealthDashboard } from "@/components/noc/PonHealthDashboard";
+import { SupabaseConfigDialog } from "@/components/noc/SupabaseConfigDialog";
+import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
+import { StructureStreetsRanking } from "@/components/noc/StructureStreetsRanking";
+import type { Analysis, TopsappRecord, Unm2000Record, TelemetryRecord, ClientData, City, Pop, Olt, Board, Port } from "@/types/olt";
+import { 
+  fetchHierarchyFromDb, 
+  saveHierarchyToDb, 
+  fetchAnalysesFromDb, 
+  saveAnalysisToDb,
+  saveAllAnalysesToDb,
+  deleteAnalysisFromDb,
+  subscribeToRealtimeUpdates 
+} from "@/services/dataService";
+import { loadAnalyses, loadHierarchy } from "@/utils/storage";
+import { mergeData, classifySignal } from "@/utils/data-merger";
+import { analyzePonHealth } from "@/utils/pon-analyzer";
+
+export const Route = createFileRoute("/callcenter")({ component: CallCenterView });
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+function CallCenterView() {
+  const [cities, setCities] = useState<City[]>([]);
+  const [analyses, setAnalyses] = useState<Analysis[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activePortId, setActivePortId] = useState<string | undefined>();
+  const [forceSyncing, setForceSyncing] = useState(false);
+
+  // Segurança com PIN de Acesso ao NOC (Padrão: 1234)
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return sessionStorage.getItem("almanaque_noc_authed") === "true";
+  });
+  const [pinInput, setPinInput] = useState("");
+  const [pinError, setPinError] = useState("");
+  const [showChangePin, setShowChangePin] = useState(false);
+  const [newPin, setNewPin] = useState("");
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [showUploader, setShowUploader] = useState(false);
+  const [activeTab, setActiveTab] = useState("health");
+  const backupInputRef = useRef<HTMLInputElement>(null);
+
+  // Relatório comparativo "Antes vs Depois" da manutenção
+  const [maintenanceReport, setMaintenanceReport] = useState<{
+    analysisName: string;
+    recoveredCount: number;
+    improvedCount: number;
+    avgGainDb: number;
+  } | null>(null);
+
+  // Per-analysis raw caches (in-memory; merged result lives on the analysis)
+  const [topsRaw, setTopsRaw] = useState<Record<string, TopsappRecord[]>>({});
+  const [unmRaw, setUnmRaw] = useState<Record<string, Unm2000Record[]>>({});
+  const [telRaw, setTelRaw] = useState<Record<string, TelemetryRecord[]>>({});
+
+  // Filters
+  const [query, setQuery] = useState("");
+  const [street, setStreet] = useState("");
+  const [status, setStatus] = useState<StatusFilter>("ALL");
+  const [signal, setSignal] = useState<SignalFilter>("ALL");
+  const [sort, setSort] = useState<SortKey>("onu");
+
+  const handleLogin = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const currentPin = localStorage.getItem("almanaque_noc_pin") || "1234";
+    if (pinInput.trim() === currentPin) {
+      sessionStorage.setItem("almanaque_noc_authed", "true");
+      setIsAuthenticated(true);
+      setPinError("");
+      toast.success("Acesso autorizado ao NOC!");
+    } else {
+      setPinError("PIN incorreto. Tente novamente.");
+      toast.error("PIN de segurança incorreto!");
+    }
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem("almanaque_noc_authed");
+    setIsAuthenticated(false);
+    setPinInput("");
+    toast.info("Painel do NOC bloqueado.");
+  };
+
+  const handleChangePin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPin.trim().length < 4) {
+      toast.error("O PIN deve ter no mínimo 4 dígitos.");
+      return;
+    }
+    localStorage.setItem("almanaque_noc_pin", newPin.trim());
+    toast.success("Novo PIN gravado com sucesso!");
+    setShowChangePin(false);
+    setNewPin("");
+  };
+
+  const handleExportBackup = () => {
+    const backupData = {
+      version: "1.0",
+      system: "Almanaque NOC FTTH",
+      exportedAt: new Date().toISOString(),
+      cities,
+      analyses,
+    };
+    const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const dateStr = new Date().toISOString().split("T")[0];
+    a.href = url;
+    a.download = `backup_almanaque_${dateStr}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success("Arquivo de backup exportado com sucesso!");
+  };
+
+  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const content = evt.target?.result as string;
+        const parsed = JSON.parse(content);
+        if (!parsed.cities && !parsed.analyses) {
+          toast.error("Arquivo de backup inválido.");
+          return;
+        }
+
+        const newCities = parsed.cities || [];
+        const newAnalyses = parsed.analyses || [];
+
+        setCities(newCities);
+        setAnalyses(newAnalyses);
+
+        await Promise.all([
+          saveHierarchyToDb(newCities),
+          saveAllAnalysesToDb(newAnalyses),
+        ]);
+
+        toast.success(`Backup restaurado! ${newCities.length} cidades e ${newAnalyses.length} análises carregadas.`);
+      } catch (err) {
+        console.error("Erro ao importar backup:", err);
+        toast.error("Falha ao ler o arquivo JSON de backup.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  useEffect(() => {
+    const init = async () => {
+      const [dbAnalyses, dbHierarchy] = await Promise.all([
+        fetchAnalysesFromDb(),
+        fetchHierarchyFromDb(),
+      ]);
+
+      const localAnalyses = loadAnalyses();
+      const localHierarchy = loadHierarchy();
+
+      let finalList = dbAnalyses;
+      let finalH = dbHierarchy;
+
+      // Se o computador local tiver dados mais recentes ou o banco estiver vazio/teste, sincroniza para a nuvem
+      if (localAnalyses.length > dbAnalyses.length) {
+        finalList = localAnalyses;
+        await saveAllAnalysesToDb(localAnalyses);
+        toast.info(`${localAnalyses.length} análises locais sincronizadas para o Supabase!`);
+      }
+
+      if (localHierarchy.length > 0 && (!dbHierarchy.length || (dbHierarchy.length === 1 && dbHierarchy[0].name === "Teste Cidade"))) {
+        finalH = localHierarchy;
+        await saveHierarchyToDb(localHierarchy);
+        toast.info("Hierarquia de OLTs sincronizada para o Supabase!");
+      }
+
+      setAnalyses(finalList);
+      setCities(finalH);
+      if (finalList[0]) {
+        setActiveId(finalList[0].id);
+        setActivePortId(finalList[0].portId);
+      }
+    };
+    init();
+
+    const unsubscribe = subscribeToRealtimeUpdates(
+      async () => {
+        const list = await fetchAnalysesFromDb();
+        setAnalyses(list);
+      },
+      async () => {
+        const h = await fetchHierarchyFromDb();
+        setCities(h);
+      }
+    );
+
+    return () => unsubscribe();
+  }, []);
+
+  // Atalho Ctrl+K / Cmd+K para Busca Global Cross-PON
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setGlobalSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isAuthenticated]);
+
+  const handleForceSyncAll = async () => {
+    setForceSyncing(true);
+    toast.info("Enviando todos os dados locais para a nuvem Supabase...");
+    try {
+      const okH = await saveHierarchyToDb(cities);
+      const okA = await saveAllAnalysesToDb(analyses);
+      if (okH && okA) {
+        toast.success("Todos os dados foram salvos no Supabase! O técnico já pode visualizar no celular.");
+      } else if (!okH && !okA) {
+        toast.error("Falha ao salvar hierarquia e análises no Supabase. Verifique o console.");
+      } else if (!okH) {
+        toast.error("Falha ao salvar hierarquia de cidades no Supabase.");
+      } else {
+        toast.error("Falha ao salvar análises das PONs no Supabase.");
+      }
+    } catch (err) {
+      toast.error("Erro na sincronização.");
+    } finally {
+      setForceSyncing(false);
+    }
+  };
+
+  const active = analyses.find((a) => a.id === activeId) ?? null;
+
+  const updateActive = (updater: (a: Analysis) => Analysis) => {
+    if (!activeId) return;
+    setAnalyses((prev) => {
+      const next = prev.map((a) => (a.id === activeId ? updater(a) : a));
+      const targetA = next.find((a) => a.id === activeId);
+      if (targetA) {
+        saveAnalysisToDb(targetA);
+      }
+      return next;
+    });
+  };
+
+  const handleEditClient = (client: ClientData, updated: Partial<ClientData>) => {
+    updateActive((a) => ({
+      ...a,
+      clients: a.clients.map((c) => 
+        c.id === client.id ? { ...c, ...updated, manuallyEditedFields: Array.from(new Set([...(c.manuallyEditedFields || []), ...Object.keys(updated)])) } : c
+      )
+    }));
+    toast.success("Cliente atualizado com sucesso");
+  };
+
+  const handleMigrate = (clientIds: string[], target: MigrationTarget) => {
+    if (!active) return;
+    const moving = active.clients.filter((c) => clientIds.includes(c.id));
+    if (!moving.length) return;
+
+    const updatedSource: Analysis = {
+      ...active,
+      clients: active.clients.filter((c) => !clientIds.includes(c.id)),
+    };
+
+    const existingTarget = analyses.find((a) => a.portId === target.port.id);
+    const stamped = moving.map((c) => ({
+      ...c,
+      oltInfo: { name: target.olt.name, slot: target.board.slot, pon: target.port.portNumber },
+      manuallyEditedFields: Array.from(new Set([...(c.manuallyEditedFields || []), "oltInfo"])),
+    }));
+
+    let updatedTarget: Analysis;
+    if (existingTarget) {
+      updatedTarget = { ...existingTarget, clients: [...existingTarget.clients, ...stamped] };
+    } else {
+      updatedTarget = {
+        id: uid(),
+        name: `${target.city.name} - ${target.pop.name} - PON ${target.port.portNumber}`,
+        oltName: target.olt.name,
+        slot: target.board.slot,
+        pon: target.port.portNumber,
+        createdAt: new Date().toISOString(),
+        clients: stamped,
+        cityId: target.city.id,
+        popId: target.pop.id,
+        oltId: target.olt.id,
+        boardId: target.board.id,
+        portId: target.port.id,
+      };
+    }
+
+    setAnalyses((prev) => {
+      const next = prev.map((a) => {
+        if (a.id === updatedSource.id) return updatedSource;
+        if (existingTarget && a.id === updatedTarget.id) return updatedTarget;
+        return a;
+      });
+      return existingTarget ? next : [updatedTarget, ...next];
+    });
+
+    // Persiste origem e destino no Supabase para manter consistência com o técnico de campo
+    Promise.all([saveAnalysisToDb(updatedSource), saveAnalysisToDb(updatedTarget)]).then(([okSrc, okDst]) => {
+      if (!okSrc || !okDst) {
+        toast.warning("Migração aplicada localmente, mas houve falha ao sincronizar alguma PON no Supabase.");
+      }
+    });
+
+    toast.success(`${moving.length} ONU${moving.length > 1 ? "s migradas" : " migrada"} para ${target.olt.name} · Slot ${target.board.slot} · PON ${target.port.portNumber}`);
+  };
+
+  const handleUpdateCities = async (nextCities: City[]) => {
+    setCities(nextCities);
+    const ok = await saveHierarchyToDb(nextCities);
+    if (ok) {
+      toast.success("Hierarquia salva na nuvem com sucesso!");
+    }
+  };
+
+  const recompute = (id: string, partial: { tops?: TopsappRecord[]; unm?: Unm2000Record[]; tel?: TelemetryRecord[] }) => {
+    const a = analyses.find((x) => x.id === id);
+    if (!a) return;
+    const tops = partial.tops ?? topsRaw[id] ?? [];
+    const unm = partial.unm ?? unmRaw[id] ?? [];
+    const tel = partial.tel ?? telRaw[id] ?? a.clients.flatMap((c) => c.telemetryHistory.slice(-1));
+    const merged = mergeData({
+      topsapp: tops,
+      unm,
+      telemetry: tel,
+      targetSlot: a.slot,
+      targetPon: a.pon,
+      existing: a.clients,
+      oltInfo: { name: a.oltName, slot: a.slot, pon: a.pon },
+    });
+    const { clients } = analyzePonHealth(merged);
+
+    // Comparativo Antes vs Depois da Manutenção
+    if (a.clients && a.clients.length > 0 && partial.tel) {
+      let recovered = 0;
+      let improved = 0;
+      let totalGain = 0;
+      let countWithGain = 0;
+
+      const oldMap = new Map<string, number>();
+      a.clients.forEach((c) => {
+        const oldRx = c.onuRxPower || c.oltReceivePower || 0;
+        if (oldRx !== 0) oldMap.set(c.id, oldRx);
+      });
+
+      clients.forEach((newC) => {
+        const oldRx = oldMap.get(newC.id);
+        const newRx = newC.onuRxPower || newC.oltReceivePower || 0;
+        if (oldRx && newRx !== 0) {
+          const gain = newRx - oldRx;
+          if (gain >= 0.5) {
+            improved++;
+            totalGain += gain;
+            countWithGain++;
+          }
+          if (oldRx < -26.9 && newRx >= -26.5) {
+            recovered++;
+          }
+        }
+      });
+
+      if (improved > 0 || recovered > 0) {
+        const avgGain = countWithGain > 0 ? (totalGain / countWithGain).toFixed(1) : "0";
+        setMaintenanceReport({
+          analysisName: a.name,
+          recoveredCount: recovered,
+          improvedCount: improved,
+          avgGainDb: parseFloat(avgGain),
+        });
+        toast.success(`🎉 Manutenção Detectada: ${recovered} cliente(s) normalizados com ganho de +${avgGain} dBm.`);
+      }
+    }
+
+    const updatedAnalysis: Analysis = {
+      ...a,
+      clients,
+      topsappUploadedAt: partial.tops ? new Date().toISOString() : a.topsappUploadedAt,
+      unmUploadedAt: partial.unm ? new Date().toISOString() : a.unmUploadedAt,
+      telemetryUploadedAt: partial.tel ? new Date().toISOString() : a.telemetryUploadedAt,
+    };
+
+    setAnalyses((prev) => prev.map((x) => x.id === id ? updatedAnalysis : x));
+    saveAnalysisToDb(updatedAnalysis).then((ok) => {
+      if (ok) {
+        toast.success("Dados salvos no Supabase e sincronizados com os técnicos!");
+      }
+    });
+  };
+
+  const handleSelectPort = (port: Port, context: { city: City; pop: Pop; olt: Olt; board: Board }) => {
+    setActivePortId(port.id);
+    
+    // Check if analysis already exists for this port
+    const existing = analyses.find(a => a.portId === port.id);
+    if (existing) {
+      setActiveId(existing.id);
+      return;
+    }
+
+    // Create new analysis for this port
+    const a: Analysis = {
+      id: uid(),
+      name: `${context.city.name} - ${context.pop.name} - PON ${port.portNumber}`,
+      oltName: context.olt.name,
+      slot: context.board.slot,
+      pon: port.portNumber,
+      createdAt: new Date().toISOString(),
+      clients: [],
+      cityId: context.city.id,
+      popId: context.pop.id,
+      oltId: context.olt.id,
+      boardId: context.board.id,
+      portId: port.id,
+    };
+    setAnalyses(prev => [a, ...prev]);
+    saveAnalysisToDb(a);
+    setActiveId(a.id);
+  };
+
+  const remove = (id: string) => {
+    setAnalyses((prev) => prev.filter((a) => a.id !== id));
+    deleteAnalysisFromDb(id);
+    if (activeId === id) setActiveId(null);
+  };
+
+  const ppoeDuplicates = useMemo<ClientData[]>(() => {
+    if (!active) return [];
+    const ppoeGroups = new Map<string, ClientData[]>();
+    active.clients.forEach(c => {
+      if (!c.ppoe) return;
+      const list = ppoeGroups.get(c.ppoe) || [];
+      list.push(c);
+      ppoeGroups.set(c.ppoe, list);
+    });
+
+    const duplicates: ClientData[] = [];
+    ppoeGroups.forEach((group) => {
+      if (group.length > 1) {
+        duplicates.push(...group.filter(c => c.status !== "ON LINE"));
+      }
+    });
+    return duplicates;
+  }, [active]);
+
+  const filtered = useMemo<ClientData[]>(() => {
+    if (!active) return [];
+    let list = active.clients;
+    
+    const duplicateIds = new Set(ppoeDuplicates.map(d => d.id));
+    list = list.filter(c => !duplicateIds.has(c.id));
+
+    if (query.trim()) {
+      const q = query.toLowerCase();
+      list = list.filter((c) =>
+        (c.clientName || "").toLowerCase().includes(q) ||
+        (c.ppoe || "").toLowerCase().includes(q) ||
+        (c.serial || "").toLowerCase().includes(q) ||
+        (c.mac || "").toLowerCase().includes(q) ||
+        (c.serviceCode || "").toLowerCase().includes(q) ||
+        (c.cto || "").toLowerCase().includes(q) ||
+        (c.reference || "").toLowerCase().includes(q) ||
+        (c.onuNumber ? String(c.onuNumber) : "").includes(q)
+      );
+    }
+    if (street.trim()) {
+      const s = street.toLowerCase();
+      list = list.filter((c) => c.street.toLowerCase().includes(s) || c.neighborhood.toLowerCase().includes(s));
+    }
+    if (status !== "ALL") list = list.filter((c) => c.status === status);
+    if (signal !== "ALL") list = list.filter((c) => classifySignal(c.onuRxPower || c.oltReceivePower || 0) === signal);
+
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      switch (sort) {
+        case "signal-best": return (b.oltReceivePower || -999) - (a.oltReceivePower || -999);
+        case "signal-worst": return (a.oltReceivePower || 0) - (b.oltReceivePower || 0);
+        case "bias": return b.biasCurrent - a.biasCurrent;
+        case "temp": return b.temperature - a.temperature;
+        case "status": return a.status.localeCompare(b.status);
+        case "name": return a.clientName.localeCompare(b.clientName);
+        case "address": return a.street.localeCompare(b.street);
+        default: return (a.onuNumber || 9999) - (b.onuNumber || 9999);
+      }
+    });
+    const dupeIds = new Set(ppoeDuplicates.map(d => d.id));
+    return sorted.filter(c => !!c.clientName && !dupeIds.has(c.id));
+  }, [active, query, street, status, signal, sort, ppoeDuplicates]);
+
+  const unidentifiedClients = useMemo<ClientData[]>(() => {
+    if (!active) return [];
+    const dupeIds = new Set(ppoeDuplicates.map(d => d.id));
+    return active.clients.filter(c => !c.clientName && !dupeIds.has(c.id));
+  }, [active, ppoeDuplicates]);
+
+  const statusPriority: Record<string, number> = {
+    "ON LINE": 1,
+    "LINK LOSS": 2,
+    DYINGGASP: 3,
+    "OFF LINE": 4,
+    UNKNOWN: 5
+  };
+
+  const sortedFiltered = useMemo(() => {
+    return [...filtered].sort((a, b) => {
+      const priorityA = statusPriority[a.status] || 99;
+      const priorityB = statusPriority[b.status] || 99;
+      if (priorityA !== priorityB) return priorityA - priorityB;
+      return (a.onuNumber || 9999) - (b.onuNumber || 9999);
+    });
+  }, [filtered]);
+
+  const sortedUnidentified = useMemo(() => {
+    return [...unidentifiedClients].sort((a, b) => {
+      const priorityA = statusPriority[a.status] || 99;
+      const priorityB = statusPriority[b.status] || 99;
+      if (priorityA !== priorityB) return priorityA - priorityB;
+      return (a.onuNumber || 9999) - (b.onuNumber || 9999);
+    });
+  }, [unidentifiedClients]);
+
+  const sortedDuplicates = useMemo(() => {
+    return [...ppoeDuplicates].sort((a, b) => {
+      const priorityA = statusPriority[a.status] || 99;
+      const priorityB = statusPriority[b.status] || 99;
+      if (priorityA !== priorityB) return priorityA - priorityB;
+      return (a.onuNumber || 9999) - (b.onuNumber || 9999);
+    });
+  }, [ppoeDuplicates]);
+
+  const stats = useMemo(() => {
+    if (!active) return null;
+    const total = active.clients.length;
+    const online = active.clients.filter((c) => c.status === "ON LINE").length;
+    const offline = active.clients.filter((c) => c.status === "LINK LOSS" || c.status === "OFF LINE" || c.status === "DYINGGASP").length;
+    const critical = active.clients.filter((c) => {
+      const rx = c.onuRxPower || c.oltReceivePower || 0;
+      return rx !== 0 && rx < -27;
+    }).length;
+    const biasAnomaly = active.clients.filter((c) => (c.biasCurrent || 0) > 16).length;
+    const biasCritical = active.clients.filter((c) => (c.biasCurrent || 0) > 23).length;
+    const { summary } = analyzePonHealth(active.clients);
+    const topsCount = topsRaw[active.id]?.length || active.clients.filter(c => !!c.clientName).length;
+    return { total, online, offline, critical, biasAnomaly, biasCritical, summary, topsCount };
+  }, [active]);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <Toaster richColors position="top-center" theme="dark" />
+        <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5 text-center">
+          <div className="h-14 w-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/10">
+            <Lock className="h-7 w-7" />
+          </div>
+
+          <div>
+            <h2 className="text-base font-bold text-white tracking-wide">Acesso Restrito ao NOC</h2>
+            <p className="text-xs text-slate-400 mt-1">
+              Digite o PIN de segurança para gerenciar a infraestrutura e os relatórios.
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-3">
+            <div>
+              <Input
+                type="password"
+                maxLength={8}
+                autoFocus
+                placeholder="Digite o PIN de acesso"
+                value={pinInput}
+                onChange={(e) => {
+                  setPinInput(e.target.value);
+                  setPinError("");
+                }}
+                className="text-center tracking-widest text-lg font-mono h-12 bg-slate-950 border-slate-700 text-white placeholder:text-slate-600 rounded-xl focus-visible:ring-emerald-500"
+              />
+              {pinError && (
+                <p className="text-[11px] text-rose-400 font-medium mt-1.5">{pinError}</p>
+              )}
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full h-11 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md shadow-emerald-600/20"
+            >
+              Acessar Painel NOC
+            </Button>
+          </form>
+
+          <div className="pt-2 border-t border-slate-800/80">
+            <Link
+              to="/"
+              className="text-xs text-slate-400 hover:text-white transition-colors inline-flex items-center gap-1.5"
+            >
+              <Smartphone className="h-3.5 w-3.5 text-emerald-400" />
+              Voltar para Visão do Técnico (Sem senha)
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen text-foreground">
+      <Toaster richColors closeButton position="top-right" theme="dark" />
+      <input type="file" ref={backupInputRef} accept=".json" onChange={handleImportBackup} className="hidden" />
+
+      <header className="border-b border-white/10 bg-[#02060E]/75 backdrop-blur-md sticky top-0 z-50">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3">
+          <div className="flex items-center gap-2.5 md:gap-4 min-w-0">
+            <Link to="/callcenter" className="flex items-center gap-2 md:gap-3 min-w-0">
+              <div className="flex h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-lg bg-primary/20 ring-1 ring-primary/40 glow-blue shrink-0">
+                <Network className="h-3.5 w-3.5 md:h-4 md:w-4 text-primary" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-xs md:text-sm font-bold tracking-wider neon-text text-white truncate">ESTRUTURA · NOC PON</h1>
+                <p className="text-[10px] text-blue-300/80 font-mono uppercase tracking-widest hidden sm:block">Análise de Sinal Alto, BIAS & Ruas Críticas</p>
+              </div>
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* BUSCA GLOBAL CROSS-PON */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setGlobalSearchOpen(true)}
+              className="h-8 px-2.5 gap-1.5 text-xs font-semibold border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 hover:text-white"
+              title="Buscar cliente, PPPoE, Serial, MAC ou rua em todas as PONs (Ctrl+K)"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Buscar</span>
+              <kbd className="hidden md:inline-block px-1 py-0.5 text-[9px] font-mono bg-slate-900/80 border border-slate-700 rounded text-slate-400">
+                Ctrl+K
+              </kbd>
+            </Button>
+
+            {/* BACKUP & RESTAURAÇÃO JSON NO DESKTOP */}
+            <div className="hidden lg:flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportBackup}
+                className="h-8 gap-1 text-xs border-slate-700 bg-slate-900/60 text-slate-300 hover:text-white hover:bg-slate-800"
+                title="Exportar backup completo em JSON"
+              >
+                <Download className="h-3 w-3" />
+                <span>Backup JSON</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => backupInputRef.current?.click()}
+                className="h-8 gap-1 text-xs border-slate-700 bg-slate-900/60 text-slate-300 hover:text-white hover:bg-slate-800"
+                title="Restaurar backup JSON"
+              >
+                <FolderUp className="h-3 w-3" />
+                <span>Restaurar</span>
+              </Button>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleForceSyncAll}
+              disabled={forceSyncing}
+              className="h-8 gap-1.5 text-xs font-semibold border-emerald-500/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"
+              title="Salva e sincroniza todos os dados deste computador para o Supabase"
+            >
+              <CloudUpload className={`h-3.5 w-3.5 ${forceSyncing ? "animate-bounce" : ""}`} />
+              <span className="hidden sm:inline">{forceSyncing ? "Enviando..." : "Enviar Tudo para Nuvem"}</span>
+            </Button>
+
+            <Link
+              to="/"
+              className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700 transition-colors h-8"
+              title="Abrir visão do técnico de campo"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Ver como Técnico</span>
+            </Link>
+
+            {/* MENU COMPACTO DE BACKUP PARA TELAS MENORES */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 lg:hidden text-slate-400 hover:text-white hover:bg-slate-800"
+                  title="Backup e restauração"
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-48 bg-slate-900 border-slate-800 p-1.5 text-white text-xs space-y-1" align="end">
+                <button
+                  onClick={handleExportBackup}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-slate-800 text-left"
+                >
+                  <Download className="h-3.5 w-3.5 text-sky-400" />
+                  <span>Exportar Backup JSON</span>
+                </button>
+                <button
+                  onClick={() => backupInputRef.current?.click()}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-slate-800 text-left"
+                >
+                  <FolderUp className="h-3.5 w-3.5 text-amber-400" />
+                  <span>Restaurar Backup</span>
+                </button>
+              </PopoverContent>
+            </Popover>
+
+            <Popover open={showChangePin} onOpenChange={setShowChangePin}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-slate-400 hover:text-white hover:bg-slate-800"
+                  title="Alterar PIN de segurança"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-64 bg-slate-900 border-slate-800 p-3 text-white text-xs space-y-3" align="end">
+                <div>
+                  <h4 className="font-bold text-xs text-white">Alterar PIN do NOC</h4>
+                  <p className="text-[10px] text-slate-400">Defina um novo PIN para restringir o Call Center.</p>
+                </div>
+                <form onSubmit={handleChangePin} className="space-y-2">
+                  <Input
+                    type="password"
+                    maxLength={8}
+                    placeholder="Novo PIN (mín. 4 dígitos)"
+                    value={newPin}
+                    onChange={(e) => setNewPin(e.target.value)}
+                    className="h-8 text-xs bg-slate-950 border-slate-700 font-mono"
+                  />
+                  <Button type="submit" size="sm" className="w-full h-7 text-xs bg-emerald-600 hover:bg-emerald-500">
+                    Salvar Novo PIN
+                  </Button>
+                </form>
+              </PopoverContent>
+            </Popover>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleLogout}
+              className="h-8 w-8 text-slate-400 hover:text-rose-400 hover:bg-slate-800"
+              title="Bloquear Painel do NOC"
+            >
+              <Lock className="h-3.5 w-3.5" />
+            </Button>
+
+            <SupabaseConfigDialog onSaved={async () => {
+              const [list, h] = await Promise.all([
+                fetchAnalysesFromDb(),
+                fetchHierarchyFromDb(),
+              ]);
+              setAnalyses(list);
+              setCities(h);
+            }} />
+          </div>
+        </div>
+      </header>
+
+      {/* BANNER DE MANUTENÇÃO DETECTADA (ANTES VS DEPOIS) */}
+      {maintenanceReport && (
+        <div className="bg-emerald-950/60 border-b border-emerald-500/40 px-6 py-2.5 flex items-center justify-between text-xs text-emerald-200 shadow-inner">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-emerald-400 shrink-0 animate-pulse" />
+            <span>
+              <strong>Sucesso na Manutenção ({maintenanceReport.analysisName}):</strong> {maintenanceReport.recoveredCount} cliente(s) normalizados · Ganho médio de <strong>+{maintenanceReport.avgGainDb} dBm</strong> na PON!
+            </span>
+          </div>
+          <button
+            onClick={() => setMaintenanceReport(null)}
+            className="text-emerald-400 hover:text-white p-1 rounded-md"
+            title="Fechar aviso"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <main className="mx-auto max-w-[1400px] px-4 md:px-6 py-4 md:py-6">
+        {!active ? (
+          <CityDashboard 
+            cities={cities} 
+            analyses={analyses} 
+            onSelectPort={handleSelectPort} 
+            onUpdateCities={handleUpdateCities}
+          />
+        ) : (() => {
+          const offlineRate = stats && stats.total > 0 ? (stats.offline / stats.total) * 100 : 0;
+          const isMassiveOutage = !!stats && stats.total >= 4 && (offlineRate >= 25 || stats.offline >= 10);
+          const isOpticalDegraded = !!stats && stats.total > 0 && !isMassiveOutage && (stats.critical / stats.total >= 0.25 || stats.critical >= 8 || stats.biasCritical >= 3);
+          const ponVerdictText = !stats || stats.total === 0
+            ? undefined
+            : isMassiveOutage
+              ? `Falha Massiva na PON (${stats.offline}/${stats.total} OFF) — Priorizar tronco/ramal`
+              : isOpticalDegraded
+                ? `Atenuação / BIAS Elevado na PON (${stats.critical} sinal alto, ${stats.biasAnomaly} BIAS >16mA)`
+                : `PON Estável (${stats.online}/${stats.total} ON) — Verificar apenas pontos isolados com sinal alto/BIAS`;
+
+          const formatShortTime = (iso?: string) => {
+            if (!iso) return "Pendente";
+            try {
+              return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+            } catch {
+              return "—";
+            }
+          };
+
+          const uploaderVisible = showUploader || active.clients.length === 0;
+
+          return (
+          <div className="space-y-4 sm:space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+               <Button
+                 variant="ghost"
+                 size="sm"
+                 onClick={() => { setActiveId(null); setActivePortId(undefined); }}
+                 className="h-8 gap-1 text-xs px-2 self-start"
+               >
+                 <ArrowLeft className="w-3.5 h-3.5" /> <span>Voltar às Cidades</span>
+               </Button>
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-1 sm:pb-0">
+                 <span className="text-[11px] font-mono text-muted-foreground shrink-0">Recentes:</span>
+                 {analyses.slice(0, 4).map(a => (
+                   <Button
+                     key={a.id}
+                     variant={a.id === active.id ? "default" : "outline"}
+                     size="sm"
+                     className="h-7 text-[10px] shrink-0 max-w-[190px] truncate"
+                     onClick={() => { setActiveId(a.id); setActivePortId(a.portId); }}
+                   >
+                     {a.name}
+                   </Button>
+                 ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <div>
+                <h2 className="text-lg sm:text-xl font-semibold tracking-tight">{active.name}</h2>
+                <div className="font-mono text-xs text-muted-foreground">
+                  OLT {active.oltName} · Slot {active.slot} · PON {active.pon}
+                </div>
+              </div>
+              {stats && (
+                <div className="flex gap-3 sm:gap-4 font-mono text-xs">
+                  <div className="hidden md:flex flex-col items-end border-r border-white/10 pr-4 mr-2">
+                    <span className="text-base tabular-nums text-blue-400 font-bold">{stats.topsCount} / {stats.total}</span>
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">TOPSAPP / UNM2000</span>
+                  </div>
+                  <Stat label="Total" value={stats.total} />
+                  <Stat label="ON" value={stats.online} tone="online" />
+                  <Stat label="OFF" value={stats.offline} tone="critical" />
+                  <Stat label="Sinal Alto" value={stats.critical} tone="warning" />
+                  <Stat label="BIAS >16mA" value={stats.biasAnomaly} tone={stats.biasCritical > 0 ? "critical" : stats.biasAnomaly > 0 ? "warning" : undefined} />
+                </div>
+              )}
+            </div>
+
+            {/* BARRA DE FRESCOR DOS DADOS & UPLOADER RETRÁTIL */}
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+              <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-400">
+                  <span className="flex items-center gap-1.5 text-slate-300 font-sans font-semibold">
+                    <Clock className="h-3.5 w-3.5 text-sky-400" />
+                    Base de Dados:
+                  </span>
+                  <span>TOPSAPP: <strong className={active.topsappUploadedAt ? "text-slate-200" : "text-amber-400"}>{formatShortTime(active.topsappUploadedAt)}</strong></span>
+                  <span>UNM2000: <strong className={active.unmUploadedAt ? "text-slate-200" : "text-amber-400"}>{formatShortTime(active.unmUploadedAt)}</strong></span>
+                  <span>Telemetria: <strong className={active.telemetryUploadedAt ? "text-slate-200" : "text-amber-400"}>{formatShortTime(active.telemetryUploadedAt)}</strong></span>
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowUploader((v) => !v)}
+                  className="h-7 px-2.5 text-[11px] gap-1 border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-200"
+                >
+                  <Upload className="h-3 w-3 text-sky-400" />
+                  <span>{uploaderVisible ? "Ocultar Upload" : "Atualizar Arquivos"}</span>
+                  {uploaderVisible ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                </Button>
+              </div>
+
+              {uploaderVisible && (
+                <div className="p-3 pt-1 border-t border-slate-800/80">
+                  <DataUploader
+                    onTopsapp={(recs) => { setTopsRaw((p) => ({ ...p, [active.id]: recs })); recompute(active.id, { tops: recs }); }}
+                    onUnm={(recs) => { setUnmRaw((p) => ({ ...p, [active.id]: recs })); recompute(active.id, { unm: recs }); }}
+                    onTelemetry={(recs) => { setTelRaw((p) => ({ ...p, [active.id]: recs })); recompute(active.id, { tel: recs }); }}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* BANNER: DIAGNÓSTICO DA PON PARA A EQUIPE DE ESTRUTURA */}
+            {stats && stats.total > 0 && (() => {
+              if (isMassiveOutage) {
+                return (
+                  <div className="p-4 rounded-2xl bg-rose-950/40 border-2 border-rose-500 text-rose-100 shadow-lg flex items-start gap-3">
+                    <div className="p-2 rounded-xl bg-rose-500/20 text-rose-400 shrink-0">
+                      <ShieldAlert className="h-6 w-6" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-extrabold text-sm sm:text-base tracking-tight text-white uppercase">
+                          🚨 Diagnóstico da PON (Estrutura): Falha Coletiva / Rompimento
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono text-xs font-bold">
+                          {stats.offline} de {stats.total} OFF ({offlineRate.toFixed(0)}%)
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-rose-200/90 leading-relaxed">
+                        Alto volume de pontos sem sinal simultaneamente nesta porta PON.
+                        <strong> Ação da Estrutura:</strong> Priorizar inspeção de cabo tronco, splitter de 1º nível ou fusão de derivação nas ruas listadas abaixo.
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (isOpticalDegraded) {
+                return (
+                  <div className="p-4 rounded-2xl bg-amber-950/40 border-2 border-amber-500 text-amber-100 shadow-md flex items-start gap-3">
+                    <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 shrink-0">
+                      <ShieldAlert className="h-6 w-6 text-amber-400" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-extrabold text-sm sm:text-base tracking-tight text-white uppercase">
+                          ⚠️ Diagnóstico da PON (Estrutura): Sinal Alto / BIAS Fora do Padrão
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-mono text-xs font-bold">
+                          {stats.critical} Sinal Alto (&lt;-27 dBm) · {stats.biasAnomaly} BIAS &gt;16mA
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-amber-200/90 leading-relaxed">
+                        Concentração de atenuação elevada ou corrente de BIAS anormal na PON. Verifique o ranking de ruas abaixo para atuar diretamente nas caixas/trechos afetados (conector sujo, dobra ou fusão atenuada).
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-500/50 text-emerald-100 flex items-start gap-3">
+                  <div className="p-1.5 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
+                    <CheckCircle2 className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-extrabold text-xs sm:text-sm text-white uppercase tracking-tight">
+                        ✓ Diagnóstico da PON (Estrutura): Rede Tronco Saudável
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold border border-emerald-500/30">
+                        {stats.online} de {stats.total} ON ({((stats.online / stats.total) * 100).toFixed(0)}%)
+                      </span>
+                    </div>
+                    <p className="text-xs text-emerald-200/80 leading-relaxed">
+                      O tronco e a distribuição desta PON operam dentro do padrão. Caso existam pontos isolados com sinal alto ou BIAS fora do padrão, eles aparecem ordenados por rua abaixo.
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="bg-card/50 flex w-full overflow-x-auto justify-start h-auto p-1 scrollbar-hide">
+                <TabsTrigger value="health" className="flex-shrink-0"><ShieldCheck className="mr-1.5 h-3.5 w-3.5 text-cyan-400" /><span className="hidden sm:inline">Ruas & Saúde PON</span><span className="sm:hidden">Ruas/PON</span></TabsTrigger>
+                 <TabsTrigger value="clients" className="flex-shrink-0"><ListFilter className="mr-1.5 h-3.5 w-3.5" /><span className="hidden sm:inline">Pontos da PON</span><span className="sm:hidden">Pontos</span></TabsTrigger>
+                 <TabsTrigger value="cascade" className="flex-shrink-0"><BarChart3 className="mr-1.5 h-3.5 w-3.5" />Cascata</TabsTrigger>
+                 <TabsTrigger value="raw" className="flex-shrink-0"><Activity className="mr-1.5 h-3.5 w-3.5" /><span className="hidden sm:inline">Resumo</span><span className="sm:hidden">Histórico</span></TabsTrigger>
+                  <TabsTrigger value="unidentified" className="flex-shrink-0">
+                    <UserX className="mr-1.5 h-3.5 w-3.5 text-rose-400" />
+                    <span className="hidden sm:inline">Sem Cadastro</span><span className="sm:hidden">S/ Cadastro</span>
+                    {unidentifiedClients.length > 0 && (
+                      <span className="ml-1.5 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-400">
+                        {unidentifiedClients.length}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="duplicates" className="flex-shrink-0">
+                   <Copy className="mr-1.5 h-3.5 w-3.5 text-orange-400" />
+                   <span className="hidden sm:inline">PPPoE Duplicado</span><span className="sm:hidden">Duplicados</span>
+                   {ppoeDuplicates.length > 0 && (
+                     <span className="ml-1.5 rounded-full bg-orange-500/20 px-1.5 py-0.5 text-[10px] text-orange-400">
+                       {ppoeDuplicates.length}
+                     </span>
+                   )}
+                 </TabsTrigger>
+              </TabsList>
+              <TabsContent value="health" className="space-y-4">
+                {stats && (
+                  <StructureStreetsRanking
+                    clients={active.clients}
+                    ponAvgRx={stats.summary.avgOnuRx || stats.summary.avgOltRx}
+                    onSelectStreet={(st) => {
+                      setStreet(st);
+                      setActiveTab("clients");
+                    }}
+                  />
+                )}
+                {stats && <PonHealthDashboard clients={active.clients} summary={stats.summary} />}
+              </TabsContent>
+              <TabsContent value="clients" className="space-y-3">
+                <FiltersBar
+                  query={query} setQuery={setQuery}
+                  street={street} setStreet={setStreet}
+                  status={status} setStatus={setStatus}
+                  signal={signal} setSignal={setSignal}
+                  sort={sort} setSort={setSort}
+                />
+                  <ClientTable
+                    clients={sortedFiltered}
+                    onEditClient={handleEditClient}
+                    cities={cities}
+                    currentPortId={active.portId}
+                    onMigrate={handleMigrate}
+                    ponVerdict={ponVerdictText}
+                  />
+                  <div className="text-[11px] font-mono text-muted-foreground">
+                    {sortedFiltered.length} de {active.clients.length} ONU{active.clients.length === 1 ? "" : "s"} exibidas.
+                  </div>
+              </TabsContent>
+              <TabsContent value="cascade">
+                <CascadePanel clients={active.clients} />
+              </TabsContent>
+               <TabsContent value="raw">
+                 <div className="grid gap-2 font-mono text-xs text-muted-foreground">
+                   <div>Último upload TOPSAPP: <span className="text-foreground">{active.topsappUploadedAt ?? "—"}</span></div>
+                   <div>Último UNM2000: <span className="text-foreground">{active.unmUploadedAt ?? "—"}</span></div>
+                   <div>Última telemetria: <span className="text-foreground">{active.telemetryUploadedAt ?? "—"}</span></div>
+                 </div>
+               </TabsContent>
+                <TabsContent value="unidentified" className="space-y-4">
+                  <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-4">
+                    <h3 className="text-sm font-semibold text-rose-400 mb-1">Análise de Não Identificados</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Esta aba exibe ONUs encontradas no UNM2000 que <span className="text-rose-400 font-bold italic">NÃO POSSUEM</span> correspondente no TOPSAPP (PPPoE não encontrado).
+                    </p>
+                  </div>
+                  {unidentifiedClients.length > 0 ? (
+                    <ClientTable
+                      clients={sortedUnidentified}
+                      onEditClient={handleEditClient}
+                      cities={cities}
+                      currentPortId={active.portId}
+                      onMigrate={handleMigrate}
+                      ponVerdict={ponVerdictText}
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-12 text-center">
+                      <div className="h-12 w-12 rounded-full bg-muted/20 flex items-center justify-center mb-3">
+                        <ShieldCheck className="h-6 w-6 text-emerald-400/50" />
+                      </div>
+                      <p className="text-sm text-muted-foreground">Todas as ONUs estão identificadas com o TOPSAPP.</p>
+                    </div>
+                  )}
+                </TabsContent>
+                <TabsContent value="duplicates" className="space-y-4">
+                 <div className="rounded-lg border border-orange-500/20 bg-orange-500/5 p-4">
+                   <h3 className="text-sm font-semibold text-orange-400 mb-1">Análise de PPPoE Duplicado</h3>
+                   <p className="text-xs text-muted-foreground">
+                     Esta categoria exibe contas PPPoE que possuem mais de um registro no UNM2000. 
+                     Conexões <span className="text-emerald-400 font-bold italic">OFF LINE</span> com PPPoE em uso por outra ONU <span className="text-emerald-400 font-bold italic">ON LINE</span> são movidas para cá.
+                   </p>
+                 </div>
+                 {ppoeDuplicates.length > 0 ? (
+                   <ClientTable
+                     clients={sortedDuplicates}
+                     onEditClient={handleEditClient}
+                     cities={cities}
+                     currentPortId={active.portId}
+                     onMigrate={handleMigrate}
+                     ponVerdict={ponVerdictText}
+                   />
+                 ) : (
+                   <div className="flex flex-col items-center justify-center py-12 text-center">
+                     <div className="h-12 w-12 rounded-full bg-muted/20 flex items-center justify-center mb-3">
+                       <ShieldCheck className="h-6 w-6 text-emerald-400/50" />
+                     </div>
+                     <p className="text-sm text-muted-foreground">Nenhum PPPoE duplicado detectado nesta PON.</p>
+                   </div>
+                 )}
+               </TabsContent>
+            </Tabs>
+          </div>
+          );
+        })()}
+      </main>
+
+      <GlobalSearchDialog
+        open={globalSearchOpen}
+        onOpenChange={setGlobalSearchOpen}
+        analyses={analyses}
+        cities={cities}
+        onSelectResult={(_cityId, _oltId, portId, matchedStreet) => {
+          const found = analyses.find((a) => a.portId === portId || a.id === portId);
+          if (found) {
+            setActiveId(found.id);
+            setActivePortId(found.portId);
+            if (matchedStreet) setStreet(matchedStreet);
+          } else {
+            toast.info("Nenhuma análise carregada para esta porta PON ainda.");
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: number; tone?: "online" | "warning" | "critical" }) {
+  const cls =
+    tone === "online" ? "text-[color:var(--status-online)]" :
+    tone === "warning" ? "text-[color:var(--status-warning)]" :
+    tone === "critical" ? "text-[color:var(--status-critical)]" : "text-foreground";
+  return (
+    <div className="flex flex-col items-end leading-tight">
+      <span className={cn("text-base tabular-nums", cls)}>{value}</span>
+      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
+    </div>
+  );
+}
