@@ -629,7 +629,7 @@ export function TecnicoView() {
       )}
 
       {/* CONTEÚDO PRINCIPAL - RESPONSIVO E ERGONÔMICO */}
-      <main className="flex-1 px-3 sm:px-4 py-3 sm:py-4 max-w-7xl mx-auto w-full space-y-4 pb-16">
+      <main className="flex-1 px-3 sm:px-4 py-3 sm:py-4 max-w-7xl mx-auto w-full space-y-4 pb-24 md:pb-16">
         {/* SELETOR DE CIDADE E OLT */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-900/90 p-3 rounded-2xl border border-slate-800 shadow-sm">
           <div>
@@ -1865,6 +1865,52 @@ export function TecnicoView() {
           </div>
         )}
       </main>
+
+      {/* BARRA DE NAVEGAÇÃO INFERIOR (MOBILE - OPERAÇÃO COM 1 MÃO) */}
+      {activeAnalysis && (
+        <nav
+          aria-label="Navegação rápida de campo"
+          className={`md:hidden fixed bottom-0 inset-x-0 z-40 border-t px-2 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] ${
+            sunMode
+              ? "bg-white border-slate-300 text-slate-900 shadow-[0_-4px_16px_rgba(15,23,42,0.1)]"
+              : "bg-slate-950/95 border-slate-800 text-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.65)]"
+          }`}
+        >
+          <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+            {(
+              [
+                { id: "STREETS", label: "Ruas", icon: MapPin, activeClass: "text-emerald-400" },
+                { id: "CASCADE", label: "Cascata", icon: Layers, activeClass: "text-emerald-400" },
+                { id: "MAP", label: "Mapa", icon: Compass, activeClass: "text-emerald-400" },
+                { id: "PREVENTIVE", label: "Preventivo", icon: Activity, activeClass: "text-amber-400" },
+                { id: "CRITICAL", label: "Críticos", icon: AlertTriangle, activeClass: "text-rose-400" },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const isActive = viewMode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setViewMode(item.id)}
+                  className={`flex flex-col items-center justify-center min-h-[44px] rounded-xl text-[11px] font-semibold transition-colors active:scale-95 ${
+                    isActive
+                      ? sunMode
+                        ? "bg-slate-900 text-white"
+                        : `bg-slate-800/90 ${item.activeClass}`
+                      : sunMode
+                        ? "text-slate-600 hover:bg-slate-100"
+                        : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 mb-0.5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       {/* MODAL DE BUSCA GLOBAL EM TODA A REDE */}
       <GlobalSearchDialog
