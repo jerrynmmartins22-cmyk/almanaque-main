@@ -11,6 +11,7 @@ import type { Analysis, City } from "@/types/olt";
 export const NOC_QUERY_KEYS = {
   hierarchy: ["noc", "hierarchy"] as const,
   analyses: ["noc", "analyses"] as const,
+  workGroups: ["noc", "workGroups"] as const,
 };
 
 interface UseNocDataOptions {
@@ -36,6 +37,13 @@ export function useNocData(options: UseNocDataOptions = {}) {
   const analysesQuery = useQuery({
     queryKey: NOC_QUERY_KEYS.analyses,
     queryFn: fetchAnalysesFromDb,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const workGroupsQuery = useQuery({
+    queryKey: NOC_QUERY_KEYS.workGroups,
+    queryFn: async () => [],
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });

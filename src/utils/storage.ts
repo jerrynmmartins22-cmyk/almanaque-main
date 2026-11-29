@@ -1,5 +1,5 @@
 import { get, set } from "idb-keyval";
-import type { Analysis, City } from "@/types/olt";
+import type { Analysis, City, WorkGroup } from "@/types/olt";
 
 const KEY_ANALYSES = "olt-analyses";
 const KEY_CITIES = "olt-hierarchy-cities";
@@ -95,5 +95,45 @@ export async function saveHierarchyAsync(cities: City[]): Promise<void> {
     await set(KEY_CITIES, cities);
   } catch (err) {
     console.warn("Erro ao salvar hierarquia no IndexedDB:", err);
+  }
+}
+
+
+// ---- WorkGroups -------------------------------------------------------------
+const KEY_WORK_GROUPS = "noc-work-groups";
+
+export function loadWorkGroups(): WorkGroup[] {
+  return readLocalStorage<WorkGroup[]>(KEY_WORK_GROUPS, []);
+}
+
+export function saveWorkGroups(list: WorkGroup[]): void {
+  if (typeof window === "undefined") return;
+  void set(KEY_WORK_GROUPS, list).catch((err) => {
+    console.warn("Falha ao gravar grupos de trabalho no IndexedDB:", err);
+  });
+  try {
+    localStorage.setItem(KEY_WORK_GROUPS, JSON.stringify(list));
+  } catch {
+    // quota exceeded - silently ignore
+  }
+}
+
+export async function loadWorkGroupsAsync(): Promise<WorkGroup[]> {
+  if (typeof window === "undefined") return [];
+  try {
+    const fromIdb = await get<WorkGroup[]>(KEY_WORK_GROUPS);
+    if (Array.isArray(fromIdb)) return fromIdb;
+    return loadWorkGroups();
+  } catch {
+    return loadWorkGroups();
+  }
+}
+
+export async function saveWorkGroupsAsync(list: WorkGroup[]): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await set(KEY_WORK_GROUPS, list);
+  } catch (err) {
+    console.warn("Erro ao salvar grupos de trabalho no IndexedDB:", err);
   }
 }

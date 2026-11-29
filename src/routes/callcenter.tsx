@@ -23,6 +23,7 @@ import { PonHealthDashboard } from "@/components/noc/PonHealthDashboard";
 import { SupabaseConfigDialog } from "@/components/noc/SupabaseConfigDialog";
 import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
 import { StructureStreetsRanking } from "@/components/noc/StructureStreetsRanking";
+import { WorkGroupPanel } from "@/components/noc/WorkGroupPanel";
 import type { Analysis, TopsappRecord, Unm2000Record, TelemetryRecord, ClientData, City, Pop, Olt, Board, Port } from "@/types/olt";
 import {
   saveHierarchyToDb,
@@ -977,15 +978,16 @@ function CallCenterView() {
                       </span>
                     )}
                   </TabsTrigger>
-                  <TabsTrigger value="duplicates" className="flex-shrink-0">
-                    <Copy className="mr-1.5 h-3.5 w-3.5 text-orange-400" />
-                    <span className="hidden sm:inline">PPPoE Duplicado</span><span className="sm:hidden">Duplicados</span>
-                    {ppoeDuplicates.length > 0 && (
-                      <span className="ml-1.5 rounded-full bg-orange-500/20 px-1.5 py-0.5 text-[10px] text-orange-400">
-                        {ppoeDuplicates.length}
-                      </span>
-                    )}
-                  </TabsTrigger>
+                   <TabsTrigger value="duplicates" className="flex-shrink-0">
+                     <Copy className="mr-1.5 h-3.5 w-3.5 text-orange-400" />
+                     <span className="hidden sm:inline">PPPoE Duplicado</span><span className="sm:hidden">Duplicados</span>
+                     {ppoeDuplicates.length > 0 && (
+                       <span className="ml-1.5 rounded-full bg-orange-500/20 px-1.5 py-0.5 text-[10px] text-orange-400">
+                         {ppoeDuplicates.length}
+                       </span>
+                     )}
+                   </TabsTrigger>
+                   <TabsTrigger value="workgroups" className="flex-shrink-0"><FolderUp className="mr-1.5 h-3.5 w-3.5 text-cyan-400" /><span className="hidden sm:inline">Grupos de trabalho</span><span className="sm:hidden">Grupos</span></TabsTrigger>
                 </TabsList>
                 <TabsContent value="health" className="space-y-4">
                   {stats && (
@@ -1053,32 +1055,35 @@ function CallCenterView() {
                     </div>
                   )}
                 </TabsContent>
-                <TabsContent value="duplicates" className="space-y-4">
-                  <div className="rounded-lg border border-orange-500/20 bg-orange-500/5 p-4">
-                    <h3 className="text-sm font-semibold text-orange-400 mb-1">Análise de PPPoE Duplicado</h3>
-                    <p className="text-xs text-muted-foreground">
-                      Esta categoria exibe contas PPPoE que possuem mais de um registro no UNM2000.
-                      Conexões <span className="text-emerald-400 font-bold italic">OFF LINE</span> com PPPoE em uso por outra ONU <span className="text-emerald-400 font-bold italic">ON LINE</span> são movidas para cá.
-                    </p>
-                  </div>
-                  {ppoeDuplicates.length > 0 ? (
-                    <ClientTable
-                      clients={sortedDuplicates}
-                      onEditClient={handleEditClient}
-                      cities={cities}
-                      currentPortId={active.portId}
-                      onMigrate={handleMigrate}
-                      ponVerdict={ponVerdictText}
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center py-12 text-center">
-                      <div className="h-12 w-12 rounded-full bg-muted/20 flex items-center justify-center mb-3">
-                        <ShieldCheck className="h-6 w-6 text-emerald-400/50" />
-                      </div>
-                      <p className="text-sm text-muted-foreground">Nenhum PPPoE duplicado detectado nesta PON.</p>
-                    </div>
-                  )}
-                </TabsContent>
+                 <TabsContent value="duplicates" className="space-y-4">
+                   <div className="rounded-lg border border-orange-500/20 bg-orange-500/5 p-4">
+                     <h3 className="text-sm font-semibold text-orange-400 mb-1">Análise de PPPoE Duplicado</h3>
+                     <p className="text-xs text-muted-foreground">
+                       Esta categoria exibe contas PPPoE que possuem mais de um registro no UNM2000.
+                       Conexões <span className="text-emerald-400 font-bold italic">OFF LINE</span> com PPPoE em uso por outra ONU <span className="text-emerald-400 font-bold italic">ON LINE</span> são movidas para cá.
+                     </p>
+                   </div>
+                   {ppoeDuplicates.length > 0 ? (
+                     <ClientTable
+                       clients={sortedDuplicates}
+                       onEditClient={handleEditClient}
+                       cities={cities}
+                       currentPortId={active.portId}
+                       onMigrate={handleMigrate}
+                       ponVerdict={ponVerdictText}
+                     />
+                   ) : (
+                     <div className="flex flex-col items-center justify-center py-12 text-center">
+                       <div className="h-12 w-12 rounded-full bg-muted/20 flex items-center justify-center mb-3">
+                         <ShieldCheck className="h-6 w-6 text-emerald-400/50" />
+                       </div>
+                       <p className="text-sm text-muted-foreground">Nenhum PPPoE duplicado detectado nesta PON.</p>
+                     </div>
+                   )}
+                 </TabsContent>
+                 <TabsContent value="workgroups" className="space-y-4">
+                   <WorkGroupPanel analyses={analyses} />
+                 </TabsContent>
               </Tabs>
             </div>
           );

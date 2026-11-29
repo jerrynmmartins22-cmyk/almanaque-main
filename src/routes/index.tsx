@@ -38,6 +38,7 @@ import {
   Compass,
   ChevronDown,
   ChevronRight,
+  FolderKanban,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,6 +74,7 @@ import {
   type ClientTrend
 } from "@/utils/preventive-analyzer";
 import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
+import { WorkGroupPanel } from "@/components/noc/WorkGroupPanel";
 import { UnifilarTopology } from "@/components/noc/UnifilarTopology";
 import { OpticalPowerGauge } from "@/components/noc/OpticalPowerGauge";
 const FtthMapContainer = lazy(() =>
@@ -84,7 +86,7 @@ import type { City, Analysis, ClientData } from "@/types/olt";
 
 export const Route = createFileRoute("/")({ component: TecnicoView });
 
-type ViewMode = "STREETS" | "CASCADE" | "TOPOLOGY" | "MAP" | "PREVENTIVE" | "CRITICAL";
+type ViewMode = "STREETS" | "CASCADE" | "TOPOLOGY" | "MAP" | "PREVENTIVE" | "CRITICAL" | "WORKGROUPS";
 export type FiberFilter = "ALL" | "LOS" | "CRITICAL" | "WARNING" | "HEALTHY" | "STEP_DROP" | "PREVENTIVE";
 
 export function TecnicoView() {
@@ -929,7 +931,8 @@ export function TecnicoView() {
                   { id: "TOPOLOGY", label: "Diagrama Unifilar", icon: Layers },
                   { id: "MAP", label: "Mapa Operacional", icon: Compass },
                   { id: "PREVENTIVE", label: `Preventivo (${preventiveReport.degradedClients.length})`, icon: TrendingDown },
-                  { id: "CRITICAL", label: `Críticos (${stats.critical + stats.offline})`, icon: ShieldAlert },
+                   { id: "CRITICAL", label: `Críticos (${stats.critical + stats.offline})`, icon: ShieldAlert },
+                   { id: "WORKGROUPS", label: "Grupos de trabalho", icon: FolderKanban },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -1588,10 +1591,16 @@ export function TecnicoView() {
               </div>
             )}
 
-            {/* ========================================================= */}
-            {/* 5. MODO: CRÍTICOS / CAÇA A ATENUAÇÃO                     */}
-            {/* ========================================================= */}
-            {viewMode === "CRITICAL" && (
+             {viewMode === "WORKGROUPS" && (
+               <div className="space-y-4 pt-1">
+                 <WorkGroupPanel analyses={analyses} compact />
+               </div>
+             )}
+
+             {/* ========================================================= */}
+             {/* 5. MODO: CRÍTICOS / CAÇA A ATENUAÇÃO                     */}
+             {/* ========================================================= */}
+             {viewMode === "CRITICAL" && (
               <div className="space-y-3 pt-1">
                 <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-start gap-2">
                   <ShieldAlert className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
@@ -1731,14 +1740,15 @@ export function TecnicoView() {
               : "bg-slate-950/95 border-slate-800 text-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.65)]"
           }`}
         >
-          <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+          <div className="grid grid-cols-6 gap-1 max-w-md mx-auto">
             {(
               [
                 { id: "STREETS", label: "Ruas", icon: MapPin, activeClass: "text-emerald-400" },
                 { id: "CASCADE", label: "Cascata", icon: Layers, activeClass: "text-emerald-400" },
                 { id: "MAP", label: "Mapa", icon: Compass, activeClass: "text-emerald-400" },
                 { id: "PREVENTIVE", label: "Preventivo", icon: Activity, activeClass: "text-amber-400" },
-                { id: "CRITICAL", label: "Críticos", icon: AlertTriangle, activeClass: "text-rose-400" },
+                 { id: "CRITICAL", label: "Críticos", icon: AlertTriangle, activeClass: "text-rose-400" },
+                 { id: "WORKGROUPS", label: "Grupos", icon: FolderKanban, activeClass: "text-cyan-400" },
               ] as const
             ).map((item) => {
               const Icon = item.icon;

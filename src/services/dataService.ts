@@ -1,16 +1,61 @@
 import { getSupabase } from "@/lib/supabase";
-import type { Analysis, City } from "@/types/olt";
+import type { Analysis, City, WorkGroup } from "@/types/olt";
 import {
   loadAnalysesAsync,
   saveAnalysesAsync,
   loadHierarchyAsync,
   saveHierarchyAsync,
+  loadWorkGroupsAsync,
+  saveWorkGroupsAsync,
 } from "@/utils/storage";
 
-export interface DataServiceState {
-  isConfigured: boolean;
-  isOnline: boolean;
-  lastSyncAt: Date | null;
+export async function fetchWorkGroupsFromDb(): Promise<WorkGroup[]> {
+  const supabase = getSupabase();
+  if (!supabase) return loadWorkGroupsAsync();
+  try {
+    const { data, error } = await supabase.from("work_groups").select("*").order("updated_at", { ascending: false });
+    if (error) {
+      console.warn("Erro ao buscar grupos, usando cache offline:", error.message);
+      return loadWorkGroupsAsync();
+    }
+    const mapped = (data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      description: row.description ?? undefined,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      ponRefs: row.pon_refs ?? [],
+      createdBy: row.created_by ?? "callcenter",
+      status: row.status ?? "active",
+      viewMode: row.view_mode ?? "separate",
+    })) as WorkGroup[];
+    await saveWorkGroupsAsync(mapped);
+    return mapped;
+  } catch {
+    return loadWorkGroupsAsync();
+  }
+}
+
+export async function saveWorkGroupsToDb(groups: WorkGroup[]): Promise<boolean> {
+  await saveWorkGroupsAsync(groups);
+  const supabase = getSupabase();
+  if (!supabase || groups.length === 0) return true;
+  try {
+    const { error } = await supabase.from("work_groups").upsert(groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      description: group.description,
+      pon_refs: group.ponRefs,
+      created_by: group.createdBy,
+      status: group.status,
+      view_mode: group.viewMode,
+      created_at: group.createdAt,
+      updated_at: group.updatedAt,
+    })));
+    return !error;
+  } catch {
+    return false;
+  }
 }
 
 export async function fetchHierarchyFromDb(): Promise<City[]> {

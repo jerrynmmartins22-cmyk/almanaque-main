@@ -149,3 +149,33 @@ export interface ClientData {
    boardId?: string;
    portId?: string;
  }
+
+// --- Grupos de Trabalho -----------------------------------------------------
+
+/** Referencia a uma PON especifica dentro de um grupo de trabalho */
+export interface WorkGroupPonRef {
+  analysisId: string;
+  oltName: string;
+  slot: number;
+  pon: number;
+  /** Identificador de porta na hierarquia (opcional) */
+  portId?: string;
+}
+
+/** Modo de visualizacao do grupo: "combined" = tudo junto, "separate" = card por PON */
+export type WorkGroupViewMode = "combined" | "separate";
+
+/** Grupo de trabalho colaborativo entre Call Center e Tecnico */
+export interface WorkGroup {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+  /** PONs selecionadas para este grupo */
+  ponRefs: WorkGroupPonRef[];
+  createdBy?: "callcenter" | "tecnico";
+  status: "active" | "archived";
+  /** Ultimo modo de visualizacao selecionado pelo usuario */
+  viewMode?: WorkGroupViewMode;
+}
