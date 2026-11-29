@@ -640,11 +640,10 @@ function CallCenterView() {
 
             {/* Indicador de Status de Conexão */}
             <div
-              className={`h-9 px-3 rounded-lg border flex items-center gap-2 text-xs font-medium ${
-                isSupabaseConfigured()
-                  ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
-                  : "bg-amber-500/10 border-amber-500/25 text-amber-300"
-              }`}
+              className={`h-9 px-3 rounded-lg border flex items-center gap-2 text-xs font-medium ${isSupabaseConfigured()
+                ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+                : "bg-amber-500/10 border-amber-500/25 text-amber-300"
+                }`}
               title={
                 isSupabaseConfigured()
                   ? "Conectado ao Supabase (sincronização em tempo real)"
@@ -652,9 +651,8 @@ function CallCenterView() {
               }
             >
               <span
-                className={`h-2 w-2 rounded-full ${
-                  isSupabaseConfigured() ? "bg-emerald-400" : "bg-amber-400"
-                }`}
+                className={`h-2 w-2 rounded-full ${isSupabaseConfigured() ? "bg-emerald-400" : "bg-amber-400"
+                  }`}
               />
               <span className="hidden md:inline">
                 {isSupabaseConfigured() ? "Nuvem Online" : "Modo Local"}
@@ -1012,15 +1010,13 @@ function CallCenterView() {
                   />
                   <ClientTable
                     clients={sortedFiltered}
+                    totalCount={active.clients.length}
                     onEditClient={handleEditClient}
                     cities={cities}
                     currentPortId={active.portId}
                     onMigrate={handleMigrate}
                     ponVerdict={ponVerdictText}
                   />
-                  <div className="text-[11px] font-mono text-muted-foreground">
-                    {sortedFiltered.length} de {active.clients.length} ONU{active.clients.length === 1 ? "" : "s"} exibidas.
-                  </div>
                 </TabsContent>
                 <TabsContent value="cascade">
                   <CascadePanel clients={active.clients} />

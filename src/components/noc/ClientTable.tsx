@@ -17,6 +17,7 @@ export interface MigrationTarget {
 
 export function ClientTable({
   clients,
+  totalCount,
   onEditClient,
   cities,
   currentPortId,
@@ -24,6 +25,7 @@ export function ClientTable({
   ponVerdict,
 }: {
   clients: ClientData[];
+  totalCount?: number;
   onEditClient?: (client: ClientData, updated: Partial<ClientData>) => void;
   cities?: City[];
   currentPortId?: string;
@@ -141,83 +143,88 @@ export function ClientTable({
         <PrintReport clients={clients} oltInfo={clients[0]?.oltInfo} />
       </div>
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 print:hidden">
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-           {selectedIds.size > 0 && (
-             <>
-               <span className="text-xs font-mono text-primary">
-                 {selectedIds.size} selecionado{selectedIds.size > 1 ? "s" : ""}
-               </span>
-               <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={selectAll}>
-                 Selecionar todos ({clients.length})
-               </Button>
-               <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={clearSelection}>
-                 <X className="h-3 w-3 mr-1" /> Limpar
-               </Button>
-               {onMigrate && cities && (
-                 <Popover open={migrateOpen} onOpenChange={setMigrateOpen}>
-                   <PopoverTrigger asChild>
-                     <Button size="sm" className="h-8 text-xs gap-1.5">
-                       <ArrowRightLeft className="h-3.5 w-3.5" />
-                       Migrar para OLT/PON
-                     </Button>
-                   </PopoverTrigger>
-                   <PopoverContent align="start" className="w-80 p-0 max-h-[400px] overflow-y-auto">
-                     <div className="p-3 border-b border-border">
-                       <div className="text-xs font-bold">Selecionar PON destino</div>
-                       <div className="text-[10px] text-muted-foreground">
-                         {selectedIds.size} ONU{selectedIds.size > 1 ? "s" : ""} serão movidas
-                       </div>
-                     </div>
-                     <PortPicker cities={cities} currentPortId={currentPortId} onPick={handleMigrate} />
-                   </PopoverContent>
-                 </Popover>
-               )}
-             </>
-           )}
-         </div>
-           <div className="flex gap-2 items-center w-full sm:w-auto overflow-x-auto pb-2 sm:pb-0 scrollbar-hide">
-           <Button 
-             variant="outline" 
-             size="sm" 
-              className="h-8 gap-1.5 whitespace-nowrap"
-             onClick={handleCopy}
-           >
-             {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-             {copied ? "Copiado!" : "Copiar WhatsApp"}
-           </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="h-8 gap-1.5 whitespace-nowrap"
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#111827] border border-white/[0.08] print:hidden">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <span className="text-xs font-medium text-slate-400 tabular-nums">
+            Exibindo <strong className="text-slate-100 font-semibold">{clients.length}</strong> de{" "}
+            <strong className="text-slate-200 font-semibold">{totalCount ?? clients.length}</strong> ONUs
+          </span>
+          {selectedIds.size > 0 && (
+            <>
+              <span className="text-slate-600">·</span>
+              <span className="text-xs font-mono text-sky-400">
+                {selectedIds.size} selecionado{selectedIds.size > 1 ? "s" : ""}
+              </span>
+              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-slate-300" onClick={selectAll}>
+                Todos ({clients.length})
+              </Button>
+              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-slate-400" onClick={clearSelection}>
+                <X className="h-3 w-3 mr-1" /> Limpar
+              </Button>
+              {onMigrate && cities && (
+                <Popover open={migrateOpen} onOpenChange={setMigrateOpen}>
+                  <PopoverTrigger asChild>
+                    <Button size="sm" className="h-7 px-2.5 text-xs gap-1.5">
+                      <ArrowRightLeft className="h-3.5 w-3.5" />
+                      Migrar
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-80 p-0 max-h-[400px] overflow-y-auto bg-[#111827] border-white/[0.1]">
+                    <div className="p-3 border-b border-white/[0.08]">
+                      <div className="text-xs font-bold text-slate-100">Selecionar PON destino</div>
+                      <div className="text-xs text-slate-400">
+                        {selectedIds.size} ONU{selectedIds.size > 1 ? "s" : ""} serão movidas
+                      </div>
+                    </div>
+                    <PortPicker cities={cities} currentPortId={currentPortId} onPick={handleMigrate} />
+                  </PopoverContent>
+                </Popover>
+              )}
+            </>
+          )}
+        </div>
+        <div className="flex gap-2 items-center w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 scrollbar-hide">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 px-3 gap-1.5 whitespace-nowrap text-xs border-white/[0.1] bg-[#0B1120] text-slate-200 hover:bg-white/[0.06] hover:text-white"
+            onClick={handleCopy}
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-slate-400" />}
+            {copied ? "Copiado!" : "Copiar WhatsApp"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 px-3 gap-1.5 whitespace-nowrap text-xs border-white/[0.1] bg-[#0B1120] text-slate-200 hover:bg-white/[0.06] hover:text-white"
             onClick={handlePrint}
           >
-            <Printer className="h-3.5 w-3.5" />
+            <Printer className="h-3.5 w-3.5 text-slate-400" />
             Imprimir Relatório
           </Button>
 
-          {view === 'table' && (
-            <div className="flex items-center rounded-lg border border-border p-0.5 bg-background text-xs font-medium">
+          {view === "table" && (
+            <div className="flex items-center rounded-lg border border-white/[0.08] p-0.5 bg-[#0B1120] text-xs font-medium">
               <button
                 type="button"
-                onClick={() => setTablePreset('support')}
+                onClick={() => setTablePreset("support")}
                 className={cn(
-                  "px-2.5 py-1 rounded-md transition-all text-xs font-semibold",
-                  tablePreset === 'support' 
-                    ? "bg-primary text-primary-foreground shadow-xs" 
-                    : "text-muted-foreground hover:text-foreground"
+                  "px-2.5 py-1 rounded-md transition-colors text-xs font-medium",
+                  tablePreset === "support"
+                    ? "bg-white/[0.12] text-white"
+                    : "text-slate-400 hover:text-slate-200",
                 )}
               >
                 Atendimento
               </button>
               <button
                 type="button"
-                onClick={() => setTablePreset('engineering')}
+                onClick={() => setTablePreset("engineering")}
                 className={cn(
-                  "px-2.5 py-1 rounded-md transition-all text-xs font-semibold",
-                  tablePreset === 'engineering' 
-                    ? "bg-primary text-primary-foreground shadow-xs" 
-                    : "text-muted-foreground hover:text-foreground"
+                  "px-2.5 py-1 rounded-md transition-colors text-xs font-medium",
+                  tablePreset === "engineering"
+                    ? "bg-white/[0.12] text-white"
+                    : "text-slate-400 hover:text-slate-200",
                 )}
               >
                 Engenharia
@@ -225,22 +232,36 @@ export function ClientTable({
             </div>
           )}
 
-          <Button 
-            variant={view === 'grid' ? 'secondary' : 'ghost'} 
-            size="sm" 
-            className="h-8 px-2"
-            onClick={() => setView('grid')}
-          >
-            <LayoutGrid className="h-4 w-4" />
-          </Button>
-          <Button 
-            variant={view === 'table' ? 'secondary' : 'ghost'} 
-            size="sm" 
-            className="h-8 px-2"
-            onClick={() => setView('table')}
-          >
-            <List className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center rounded-lg border border-white/[0.08] p-0.5 bg-[#0B1120]">
+            <button
+              type="button"
+              onClick={() => setView("grid")}
+              className={cn(
+                "h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-xs font-medium transition-colors",
+                view === "grid"
+                  ? "bg-white/[0.12] text-white"
+                  : "text-slate-400 hover:text-slate-200",
+              )}
+              title="Visualização em Cards"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("table")}
+              className={cn(
+                "h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-xs font-medium transition-colors",
+                view === "table"
+                  ? "bg-white/[0.12] text-white"
+                  : "text-slate-400 hover:text-slate-200",
+              )}
+              title="Visualização em Tabela"
+            >
+              <List className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Tabela</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -258,81 +279,112 @@ export function ClientTable({
           ))}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full text-sm">
-            <thead className="bg-secondary/50 text-[11px] uppercase tracking-wider text-muted-foreground">
+        <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#111827]">
+          <table className="w-full text-xs">
+            <thead className="bg-[#0B1120] text-xs uppercase tracking-wider text-slate-400 border-b border-white/[0.08]">
               <tr>
-                <th className="px-3 py-2 w-8">
+                <th className="px-3 py-2.5 w-8">
                   <Checkbox
                     checked={selectedIds.size > 0 && selectedIds.size === clients.length}
                     onCheckedChange={(v) => v ? selectAll() : clearSelection()}
                   />
                 </th>
-                <th className="px-3 py-2 text-left font-medium">ONU</th>
-                <th className="px-3 py-2 text-left font-medium">Status/Tier</th>
-                <th className="px-3 py-2 text-left font-medium">Cliente</th>
-                <th className="px-3 py-2 text-left font-medium">PPPoE</th>
-                <th className="px-3 py-2 text-left font-medium">Endereço</th>
-                <th className="px-3 py-2 text-right font-medium">RX OLT</th>
-                {tablePreset === 'engineering' && (
+                <th className="px-3 py-2.5 text-left font-semibold">ONU</th>
+                <th className="px-3 py-2.5 text-left font-semibold">Status</th>
+                <th className="px-3 py-2.5 text-left font-semibold">Cliente</th>
+                <th className="px-3 py-2.5 text-left font-semibold">PPPoE</th>
+                <th className="px-3 py-2.5 text-left font-semibold">Endereço</th>
+                <th className="px-3 py-2.5 text-right font-semibold">RX</th>
+                {tablePreset === "engineering" && (
                   <>
-                    <th className="px-3 py-2 text-right font-medium">TX ONU</th>
-                    <th className="px-3 py-2 text-right font-medium">Bias</th>
-                    <th className="px-3 py-2 text-right font-medium">Temp</th>
-                    <th className="px-3 py-2 text-left font-medium">Serial</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">TX</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Bias</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Temp</th>
+                    <th className="px-3 py-2.5 text-left font-semibold">Serial</th>
                   </>
                 )}
               </tr>
             </thead>
-            <tbody>
-              {clients.map((c) => (
-                <tr key={c.id} className={cn("border-t border-border/50 hover:bg-accent/30", selectedIds.has(c.id) && "bg-primary/10")}>
+            <tbody className="divide-y divide-white/[0.05]">
+              {clients.map((c) => {
+                const isCrit = c.status !== "ON LINE" || (c.onuRxPower !== 0 && c.onuRxPower < -27);
+                return (
+                <tr
+                  key={c.id}
+                  className={cn(
+                    "hover:bg-white/[0.03] transition-colors",
+                    isCrit && "bg-rose-500/[0.04]",
+                    selectedIds.has(c.id) && "bg-sky-500/10",
+                  )}
+                >
                   <td className="px-3 py-2">
                     <Checkbox
                       checked={selectedIds.has(c.id)}
                       onCheckedChange={() => toggleSelect(c.id)}
                     />
                   </td>
-                  <td className="px-3 py-2 font-mono tabular-nums text-primary text-center">
-                    <div className="font-bold">{c.onuNumber || "—"}</div>
-                    <TierBadge tier={c.tier} />
+                  <td className="px-3 py-2 font-mono tabular-nums text-slate-100">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold">#{c.onuNumber || "—"}</span>
+                      <TierBadge tier={c.tier} />
+                    </div>
                   </td>
                   <td className="px-3 py-2">
                     <StatusBadge status={c.status} />
                   </td>
-                  <td className="px-3 py-2">
-                    <div className="font-medium">{c.clientName || <span className="text-muted-foreground italic">sem cadastro</span>}</div>
-                    {c.serviceCode && <div className="text-[11px] text-muted-foreground font-mono">#{c.serviceCode}</div>}
+                  <td className="px-3 py-2 max-w-[240px]">
+                    <div className="font-semibold text-slate-100 truncate">
+                      {c.clientName || <span className="text-slate-500 italic">sem cadastro</span>}
+                    </div>
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs">
+                  <td className="px-3 py-2 font-mono text-xs text-slate-300">
                     <span className="inline-flex items-center gap-1">
                       {c.ppoe || "—"}
                       {c.ppoeMatch?.wasAdjusted && (
-                        <Link2 className="h-3 w-3 text-[color:var(--status-warning)]" aria-label="PPPoE ajustado por matching" />
+                        <Link2 className="h-3 w-3 text-amber-400" aria-label="PPPoE ajustado por matching" />
                       )}
                     </span>
                   </td>
-                  <td className="px-3 py-2 max-w-[260px]">
+                  <td className="px-3 py-2 max-w-[240px] text-slate-300">
                     <div className="truncate">{[c.street, c.number].filter(Boolean).join(", ") || "—"}</div>
-                    {c.neighborhood && <div className="text-[11px] text-muted-foreground truncate">{c.neighborhood}</div>}
                   </td>
-                  <td className="px-3 py-2 text-right"><SignalChip rx={c.oltReceivePower} /></td>
-                  {tablePreset === 'engineering' && (
+                  <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <SignalChip rx={c.onuRxPower || c.oltReceivePower} />
+                  </td>
+                  {tablePreset === "engineering" && (
                     <>
-                      <td className="px-3 py-2 text-right font-mono text-xs tabular-nums">{c.onuTxPower ? c.onuTxPower.toFixed(2) : "—"}</td>
-                      <td className={cn("px-3 py-2 text-right font-mono text-xs tabular-nums",
-                        c.biasCurrent > 40 ? "text-[color:var(--status-critical)]" :
-                        c.biasCurrent > 30 ? "text-[color:var(--status-warning)]" : "text-muted-foreground"
-                      )}>{c.biasCurrent ? c.biasCurrent.toFixed(1) : "—"}</td>
-                      <td className={cn("px-3 py-2 text-right font-mono text-xs tabular-nums",
-                        c.temperature > 55 ? "text-[color:var(--status-critical)]" :
-                        c.temperature > 45 ? "text-[color:var(--status-warning)]" : "text-muted-foreground"
-                      )}>{c.temperature ? c.temperature.toFixed(1) : "—"}</td>
-                      <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">{c.serial || "—"}</td>
+                      <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-slate-300">
+                        {c.onuTxPower ? c.onuTxPower.toFixed(2) : "—"}
+                      </td>
+                      <td
+                        className={cn(
+                          "px-3 py-2 text-right font-mono text-xs tabular-nums",
+                          c.biasCurrent > 22
+                            ? "text-rose-400 font-semibold"
+                            : c.biasCurrent > 16
+                              ? "text-amber-300"
+                              : "text-slate-300",
+                        )}
+                      >
+                        {c.biasCurrent ? c.biasCurrent.toFixed(1) : "—"}
+                      </td>
+                      <td
+                        className={cn(
+                          "px-3 py-2 text-right font-mono text-xs tabular-nums",
+                          c.temperature > 55
+                            ? "text-rose-400 font-semibold"
+                            : c.temperature > 50
+                              ? "text-amber-300 font-semibold"
+                              : "text-slate-300",
+                        )}
+                      >
+                        {c.temperature ? `${c.temperature.toFixed(1)}°` : "—"}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs text-slate-400">{c.serial || "—"}</td>
                     </>
                   )}
                 </tr>
-              ))}
+              );})}
             </tbody>
            </table>
          </div>

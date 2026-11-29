@@ -16,14 +16,26 @@ interface Props {
 
 export function FiltersBar(p: Props) {
   return (
-    <div className="grid gap-2 grid-cols-2 md:grid-cols-12">
+    <div className="grid gap-2 grid-cols-2 md:grid-cols-12 p-3 rounded-xl bg-[#111827] border border-white/[0.08]">
       <div className="relative col-span-2 md:col-span-4">
-        <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input value={p.query} onChange={(e) => p.setQuery(e.target.value)} placeholder="Cliente ou PPPoE..." className="pl-8" />
+        <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+        <Input
+          value={p.query}
+          onChange={(e) => p.setQuery(e.target.value)}
+          placeholder="Cliente ou PPPoE..."
+          className="h-9 pl-9 text-xs bg-[#0B1120] border-white/[0.08] text-slate-100 placeholder:text-slate-500"
+        />
       </div>
-      <Input value={p.street} onChange={(e) => p.setStreet(e.target.value)} placeholder="Rua / bairro" className="col-span-2 md:col-span-3" />
+      <Input
+        value={p.street}
+        onChange={(e) => p.setStreet(e.target.value)}
+        placeholder="Rua / bairro"
+        className="col-span-2 md:col-span-3 h-9 text-xs bg-[#0B1120] border-white/[0.08] text-slate-100 placeholder:text-slate-500"
+      />
       <Select value={p.status} onValueChange={(v) => p.setStatus(v as StatusFilter)}>
-        <SelectTrigger className="col-span-1 md:col-span-2 text-xs md:text-sm"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="col-span-1 md:col-span-2 h-9 text-xs bg-[#0B1120] border-white/[0.08] text-slate-200">
+          <SelectValue />
+        </SelectTrigger>
         <SelectContent>
           <SelectItem value="ALL">Todos status</SelectItem>
            <SelectItem value="ON LINE">Online</SelectItem>
@@ -37,7 +49,9 @@ export function FiltersBar(p: Props) {
         </SelectContent>
       </Select>
       <Select value={p.signal} onValueChange={(v) => p.setSignal(v as SignalFilter)}>
-        <SelectTrigger className="col-span-1 md:col-span-1 text-xs md:text-sm"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="col-span-1 md:col-span-1 h-9 text-xs bg-[#0B1120] border-white/[0.08] text-slate-200">
+          <SelectValue />
+        </SelectTrigger>
         <SelectContent>
           <SelectItem value="ALL">Sinal</SelectItem>
           <SelectItem value="good">Bom</SelectItem>
@@ -47,7 +61,9 @@ export function FiltersBar(p: Props) {
         </SelectContent>
       </Select>
       <Select value={p.sort} onValueChange={(v) => p.setSort(v as SortKey)}>
-        <SelectTrigger className="col-span-2 md:col-span-2 text-xs md:text-sm"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="col-span-2 md:col-span-2 h-9 text-xs bg-[#0B1120] border-white/[0.08] text-slate-200">
+          <SelectValue />
+        </SelectTrigger>
         <SelectContent>
           <SelectItem value="onu">ONU #</SelectItem>
           <SelectItem value="signal-best">Sinal (melhor)</SelectItem>

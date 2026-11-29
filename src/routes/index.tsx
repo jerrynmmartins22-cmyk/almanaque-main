@@ -36,10 +36,20 @@ import {
   SunMedium,
   Mic,
   Compass,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { FieldUnitCard } from "@/components/tecnico/FieldUnitCard";
 import { Toaster, toast } from "sonner";
 import { useNocData } from "@/hooks/useNocData";
 import { analyzeCascade, type CascadeReport } from "@/utils/cascade-analyzer";
@@ -100,6 +110,8 @@ export function TecnicoView() {
   const [fiberFilter, setFiberFilter] = useState<FiberFilter>("ALL");
   const [search, setSearch] = useState("");
   const [streetNumberRanges, setStreetNumberRanges] = useState<Record<string, string>>({});
+  const [infraDrawerOpen, setInfraDrawerOpen] = useState(false);
+  const [collapsedBuildings, setCollapsedBuildings] = useState<Record<string, boolean>>({});
 
   // Modo Sol (Alto Contraste para Uso sob Luz Solar Externa)
   const [sunMode, setSunMode] = useState<boolean>(() => {
@@ -628,374 +640,316 @@ export function TecnicoView() {
         </div>
       )}
 
-      {/* CONTEÚDO PRINCIPAL - RESPONSIVO E ERGONÔMICO */}
-      <main className="flex-1 px-3 sm:px-4 py-3 sm:py-4 max-w-7xl mx-auto w-full space-y-4 pb-24 md:pb-16">
-        {/* SELETOR DE CIDADE E OLT */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-900/90 p-3 rounded-2xl border border-slate-800 shadow-sm">
-          <div>
-            <label className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 block flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 text-emerald-400" /> Cidade
-            </label>
-            <select
-              value={selectedCityId}
-              onChange={(e) => {
-                setSelectedCityId(e.target.value);
-                const city = (cities || []).find((c) => c.id === e.target.value);
-                const firstOlt = city?.pops?.[0]?.olts?.[0];
-                if (firstOlt) setSelectedOltId(firstOlt.id);
-              }}
-              className="w-full h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
-            >
-              {cities.length === 0 ? (
-                <option value="">Nenhuma cidade</option>
-              ) : (
-                cities.map((city) => (
-                  <option key={city.id} value={city.id}>
-                    {city.name}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 block flex items-center gap-1.5">
-              <Server className="h-3.5 w-3.5 text-emerald-400" /> OLT
-            </label>
-            <select
-              value={selectedOltId || currentOlt?.id || ""}
-              onChange={(e) => setSelectedOltId(e.target.value)}
-              className="w-full h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
-            >
-              {availableOlts.length === 0 ? (
-                <option value="">Nenhuma OLT</option>
-              ) : (
-                availableOlts.map((olt) => (
-                  <option key={olt.id} value={olt.id}>
-                    {olt.name}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-        </div>
-
-        {/* CARROSSEL DE SELEÇÃO DA PON */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-slate-300 font-medium px-0.5">
-            <span className="flex items-center gap-1.5 font-bold text-white">
-              <Power className="h-3.5 w-3.5 text-emerald-400" /> Porta PON Ativa:
-            </span>
-            <span className="font-mono text-slate-400">{availablePorts.length} portas encontradas</span>
-          </div>
-
-          <div className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-hide -mx-1 px-1 touch-pan-x">
-            {availablePorts.length === 0 ? (
-              <div className="text-xs text-slate-400 py-4 px-3 bg-slate-900/60 rounded-xl w-full text-center border border-dashed border-slate-800">
-                Nenhuma porta PON encontrada para esta OLT.
+      {/* CONTEÚDO PRINCIPAL - MOBILE-FIRST ERGONÔMICO */}
+      <main className="flex-1 px-3 sm:px-4 py-3 max-w-7xl mx-auto w-full space-y-3 pb-24 md:pb-16">
+        {/* CABEÇALHO COMPACTO CLICÁVEL (Cidade • OLT • PON) -> ABRE BOTTOM SHEET */}
+        <button
+          type="button"
+          onClick={() => setInfraDrawerOpen(true)}
+          className={`w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] ${
+            sunMode
+              ? "bg-white border-slate-300 text-slate-950 shadow-sm"
+              : "bg-[#111827] border-white/[0.1] text-slate-100 hover:border-white/20"
+          }`}
+          aria-label="Selecionar Cidade, OLT e Porta PON"
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-sm font-bold truncate">
+              <MapPin className="h-4 w-4 text-emerald-400 shrink-0" />
+              <span className="truncate">
+                {currentCity?.name || "Cidade"} • {currentOlt?.name || "OLT"} •{" "}
+                {activeAnalysis ? `PON ${activeAnalysis.pon}` : "Selecionar PON"}
+              </span>
+            </div>
+            {activeAnalysis && (
+              <div
+                className={`text-xs font-mono mt-0.5 flex items-center gap-2 ${
+                  sunMode ? "text-slate-700" : "text-slate-300"
+                }`}
+              >
+                <span>S{activeAnalysis.slot}/P{activeAnalysis.pon}</span>
+                <span>•</span>
+                <span>
+                  Média:{" "}
+                  <strong className={sunMode ? "text-emerald-700" : "text-emerald-400"}>
+                    {stats.avgRx !== 0 ? `${stats.avgRx.toFixed(1)} dBm` : "—"}
+                  </strong>
+                </span>
+                <span>•</span>
+                <span>{streetGroups.length} Ruas</span>
               </div>
-            ) : (
-              availablePorts.map((item) => {
-                const isSelected = (selectedPortId === item.id) || (!selectedPortId && activeAnalysis?.portId === item.id);
-                const count = item.analysis?.clients?.length || 0;
-                const criticalCount = (item.analysis?.clients || []).filter((c) => {
-                  const rx = c.onuRxPower || c.oltReceivePower || 0;
-                  return rx !== 0 && rx < -26.9;
-                }).length;
-
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setSelectedPortId(item.id)}
-                    className={`flex-shrink-0 px-4 py-2.5 rounded-xl text-left border-2 transition-all active:scale-95 min-w-[105px] shadow-sm ${
-                      isSelected
-                        ? "bg-emerald-500 text-slate-950 border-emerald-300 font-bold shadow-md shadow-emerald-500/20 scale-[1.02]"
-                        : criticalCount > 0
-                        ? "bg-slate-900 border-rose-500/50 text-slate-100 hover:border-rose-400"
-                        : "bg-slate-900/90 border-slate-800 text-slate-300 hover:border-slate-700"
-                    }`}
-                  >
-                    <div className="text-xs sm:text-sm flex items-center justify-between gap-1.5 font-extrabold">
-                      <span className="flex items-center gap-1">
-                        PON {item.portNumber}
-                      </span>
-                      {criticalCount > 0 && !isSelected && (
-                        <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" title={`${criticalCount} ONUs com atenuação crítica`} />
-                      )}
-                    </div>
-                    <div className={`text-xs font-mono mt-0.5 ${isSelected ? "text-slate-900 font-bold" : "text-slate-400"}`}>
-                      Slot {item.slot} · {count} ONUs
-                    </div>
-                  </button>
-                );
-              })
             )}
           </div>
-        </div>
+          <div
+            className={`h-9 w-9 rounded-lg border flex items-center justify-center shrink-0 ${
+              sunMode
+                ? "bg-slate-100 border-slate-300 text-slate-800"
+                : "bg-[#0B1120] border-white/[0.08] text-slate-300"
+            }`}
+          >
+            <ChevronDown className="h-4 w-4" />
+          </div>
+        </button>
 
-        {/* PAINEL DE TELEMETRIA DA PON SELECIONADA (OPTICAL HUD) */}
-        {activeAnalysis ? (
-          <>
-            <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 space-y-3 shadow-md">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-sm sm:text-base font-extrabold text-white">
-                      {activeAnalysis.name}
-                    </h2>
-                    <span className="text-xs px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono font-bold border border-slate-700">
-                      S{activeAnalysis.slot} / P{activeAnalysis.pon}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-300 mt-1 flex items-center gap-2">
-                    <span>Sinal Médio da Porta:</span>
-                    <strong className="text-emerald-400 font-mono font-bold text-sm">
-                      {stats.avgRx !== 0 ? `${stats.avgRx.toFixed(1)} dBm` : "Sem dados"}
-                    </strong>
-                  </p>
+        {/* BOTTOM SHEET (GAVETA INFERIOR) PARA SELECIONAR CIDADE, OLT E PORTA PON */}
+        <Drawer open={infraDrawerOpen} onOpenChange={setInfraDrawerOpen}>
+          <DrawerContent
+            className={
+              sunMode
+                ? "bg-white text-slate-950 border-slate-300 max-h-[85vh]"
+                : "bg-[#0B1120] text-slate-100 border-white/[0.1] max-h-[85vh]"
+            }
+          >
+            <DrawerHeader className="text-left pb-2">
+              <DrawerTitle className="text-base font-bold">
+                Selecionar Infraestrutura FTTH
+              </DrawerTitle>
+              <DrawerDescription className="text-xs">
+                Escolha a cidade, OLT e porta PON para visualizar as ruas e ONUs.
+              </DrawerDescription>
+            </DrawerHeader>
+
+            <div className="px-4 pb-6 space-y-4 overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold uppercase tracking-wider mb-1.5 block text-slate-400">
+                    Cidade
+                  </label>
+                  <select
+                    value={selectedCityId}
+                    onChange={(e) => {
+                      setSelectedCityId(e.target.value);
+                      const city = (cities || []).find((c) => c.id === e.target.value);
+                      const firstOlt = city?.pops?.[0]?.olts?.[0];
+                      if (firstOlt) setSelectedOltId(firstOlt.id);
+                    }}
+                    className={`w-full min-h-[44px] rounded-xl border px-3 text-sm font-semibold ${
+                      sunMode
+                        ? "bg-slate-50 border-slate-300 text-slate-950"
+                        : "bg-[#111827] border-white/[0.1] text-white"
+                    }`}
+                  >
+                    {cities.length === 0 ? (
+                      <option value="">Nenhuma cidade</option>
+                    ) : (
+                      cities.map((city) => (
+                        <option key={city.id} value={city.id}>
+                          {city.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
                 </div>
 
-                <div className="text-right shrink-0">
-                  <span className="text-[11px] text-slate-400 font-mono uppercase font-semibold block">Vias Físicas</span>
-                  <span className="text-sm font-extrabold text-slate-100">{streetGroups.length} Ruas</span>
+                <div>
+                  <label className="text-xs font-semibold uppercase tracking-wider mb-1.5 block text-slate-400">
+                    OLT
+                  </label>
+                  <select
+                    value={selectedOltId || currentOlt?.id || ""}
+                    onChange={(e) => setSelectedOltId(e.target.value)}
+                    className={`w-full min-h-[44px] rounded-xl border px-3 text-sm font-semibold ${
+                      sunMode
+                        ? "bg-slate-50 border-slate-300 text-slate-950"
+                        : "bg-[#111827] border-white/[0.1] text-white"
+                    }`}
+                  >
+                    {availableOlts.length === 0 ? (
+                      <option value="">Nenhuma OLT</option>
+                    ) : (
+                      availableOlts.map((olt) => (
+                        <option key={olt.id} value={olt.id}>
+                          {olt.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
                 </div>
               </div>
 
-              {/* MEDIDOR HUD DE 4 BLOCOS ÓPTICOS */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
-                <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-emerald-300 uppercase tracking-wide">Sinal Normal</span>
-                  <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-lg sm:text-xl font-mono font-extrabold text-emerald-400">{stats.good}</span>
-                    <span className="text-[11px] text-emerald-300/80 font-mono font-semibold">&gt; -23 dBm</span>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                  <span className="font-semibold uppercase tracking-wider">Portas PON</span>
+                  <span className="font-mono">{availablePorts.length} disponíveis</span>
+                </div>
+
+                {availablePorts.length === 0 ? (
+                  <div className="text-xs text-slate-400 py-4 px-3 rounded-xl border border-dashed border-white/[0.1] text-center">
+                    Nenhuma porta PON encontrada para esta OLT.
                   </div>
-                </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {availablePorts.map((item) => {
+                      const isSelected =
+                        selectedPortId === item.id ||
+                        (!selectedPortId && activeAnalysis?.portId === item.id);
+                      const count = item.analysis?.clients?.length || 0;
+                      const criticalCount = (item.analysis?.clients || []).filter((c) => {
+                        const rx = c.onuRxPower || c.oltReceivePower || 0;
+                        return rx !== 0 && rx < -26.9;
+                      }).length;
 
-                <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-amber-300 uppercase tracking-wide">Atenuadas</span>
-                  <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-lg sm:text-xl font-mono font-extrabold text-amber-400">{stats.warning}</span>
-                    <span className="text-[11px] text-amber-300/80 font-mono font-semibold">-23 a -27</span>
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedPortId(item.id);
+                            setInfraDrawerOpen(false);
+                          }}
+                          className={`min-h-[52px] px-3.5 py-2.5 rounded-xl text-left border transition-colors active:scale-95 ${
+                            isSelected
+                              ? "bg-emerald-500 text-slate-950 border-emerald-400 font-bold"
+                              : criticalCount > 0
+                                ? sunMode
+                                  ? "bg-rose-50 border-rose-300 text-slate-900"
+                                  : "bg-[#111827] border-rose-500/45 text-slate-100"
+                                : sunMode
+                                  ? "bg-slate-50 border-slate-300 text-slate-900"
+                                  : "bg-[#111827] border-white/[0.08] text-slate-200"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-sm font-bold">
+                            <span>PON {item.portNumber}</span>
+                            {criticalCount > 0 && !isSelected && (
+                              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                            )}
+                          </div>
+                          <div
+                            className={`text-xs font-mono mt-0.5 ${
+                              isSelected ? "text-slate-900" : "text-slate-400"
+                            }`}
+                          >
+                            Slot {item.slot} · {count} ONUs
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
-
-                <div className="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-rose-300 uppercase tracking-wide">Críticas</span>
-                  <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-lg sm:text-xl font-mono font-extrabold text-rose-400 animate-pulse">{stats.critical}</span>
-                    <span className="text-[11px] text-rose-300/80 font-mono font-semibold">&lt; -27 dBm</span>
-                  </div>
-                </div>
-
-                <div className="px-3 py-2 rounded-xl bg-slate-800/60 border border-slate-700/80 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-slate-300 uppercase tracking-wide">Sem Luz</span>
-                  <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-lg sm:text-xl font-mono font-extrabold text-slate-300">{stats.offline}</span>
-                    <span className="text-[11px] text-slate-400 font-mono font-semibold">LOS / OFF</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* CONTROLES DE VISÃO DA REDE E DIAGNÓSTICO TÁTICO */}
-            <div className="space-y-2.5">
-              {/* 1. VISÃO ESTRUTURAL (SEGMENTED CONTROL ERGONÔMICO 44px) */}
-              <div className="bg-slate-900/95 p-1.5 rounded-2xl border border-slate-800">
-                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 pb-1 flex items-center gap-1.5">
-                  <Layers className="h-3.5 w-3.5 text-sky-400" /> Visão Estrutural da Rede
-                </div>
-                <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-hide touch-pan-x">
-                  <button
-                    onClick={() => setViewMode("STREETS")}
-                    className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 transition-all active:scale-95 ${
-                      viewMode === "STREETS"
-                        ? "bg-emerald-500 text-slate-950 font-extrabold shadow-md shadow-emerald-500/20"
-                        : "text-slate-300 hover:text-white hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <MapPin className="h-4 w-4" />
-                    Por Ruas & Numeração ({streetGroups.length})
-                  </button>
-
-                  <button
-                    onClick={() => setViewMode("CASCADE")}
-                    className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 transition-all active:scale-95 ${
-                      viewMode === "CASCADE"
-                        ? "bg-emerald-500 text-slate-950 font-extrabold shadow-md shadow-emerald-500/20"
-                        : "text-slate-300 hover:text-white hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <Split className="h-4 w-4" />
-                    Cascata CTO
-                  </button>
-
-                  <button
-                    onClick={() => setViewMode("TOPOLOGY")}
-                    className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 transition-all active:scale-95 ${
-                      viewMode === "TOPOLOGY"
-                        ? "bg-sky-500 text-slate-950 font-extrabold shadow-md shadow-sky-500/20"
-                        : "text-sky-300 hover:text-white hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <Layers className="h-4 w-4" />
-                    Diagrama Unifilar
-                  </button>
-
-                  <button
-                    onClick={() => setViewMode("MAP")}
-                    className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 transition-all active:scale-95 ${
-                      viewMode === "MAP"
-                        ? "bg-emerald-500 text-slate-950 font-extrabold shadow-md shadow-emerald-500/20"
-                        : "text-slate-300 hover:text-white hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <Compass className="h-4 w-4" />
-                    Mapa Operacional FTTH
-                  </button>
-
-                  <div className="w-[1px] bg-slate-800 mx-1 shrink-0 my-1" />
-
-                  <button
-                    onClick={() => setViewMode("PREVENTIVE")}
-                    className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 transition-all active:scale-95 ${
-                      viewMode === "PREVENTIVE"
-                        ? "bg-amber-400 text-slate-950 font-extrabold shadow-md shadow-amber-400/20"
-                        : "text-amber-300 hover:text-white hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <TrendingDown className="h-4 w-4" />
-                    Preventivo ({preventiveReport.degradedClients.length})
-                  </button>
-
-                  <button
-                    onClick={() => setViewMode("CRITICAL")}
-                    className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 transition-all active:scale-95 ${
-                      viewMode === "CRITICAL"
-                        ? "bg-rose-500 text-white font-extrabold shadow-md shadow-rose-500/20"
-                        : "text-rose-300 hover:text-white hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <ShieldAlert className="h-4 w-4" />
-                    Críticos ({stats.critical + stats.offline})
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* CHIPS DE TRIAGEM RÁPIDA NO POSTE (TOQUE DE 38px) */}
-            <div className="space-y-2 bg-slate-900/80 p-2.5 rounded-2xl border border-slate-800">
-              <div className="flex items-center justify-between text-xs text-slate-300 px-1">
-                <span className="flex items-center gap-1.5 font-bold text-white">
-                  <Filter className="h-3.5 w-3.5 text-emerald-400" /> Triagem Rápida no Poste:
-                </span>
-                {fiberFilter !== "ALL" && (
-                  <button
-                    onClick={() => setFiberFilter("ALL")}
-                    className="text-rose-400 hover:text-rose-300 flex items-center gap-1 text-xs uppercase font-extrabold tracking-wider p-1 active:scale-95"
-                  >
-                    <FilterX className="h-3 w-3" /> Limpar Filtro
-                  </button>
                 )}
               </div>
+            </div>
+          </DrawerContent>
+        </Drawer>
 
-              <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1 touch-pan-x text-xs">
-                <button
-                  onClick={() => setFiberFilter("ALL")}
-                  className={`min-h-[38px] px-3.5 rounded-xl font-bold shrink-0 transition-all border active:scale-95 ${
-                    fiberFilter === "ALL"
-                      ? "bg-slate-100 text-slate-950 border-white shadow-sm"
-                      : "bg-slate-950 border-slate-800 text-slate-300 hover:text-white"
-                  }`}
-                >
-                  Todos ({stats.total})
-                </button>
-                <button
-                  onClick={() => setFiberFilter("LOS")}
-                  className={`min-h-[38px] px-3.5 rounded-xl font-bold shrink-0 transition-all border flex items-center gap-2 active:scale-95 ${
-                    fiberFilter === "LOS"
-                      ? "bg-slate-700 text-white border-slate-500 shadow-sm"
-                      : "bg-slate-950 border-slate-800 text-slate-300 hover:text-white"
-                  }`}
-                >
-                  <span className="h-2 w-2 rounded-full bg-slate-400" />
-                  Sem Luz/LOS ({stats.offline})
-                </button>
-                <button
-                  onClick={() => setFiberFilter("CRITICAL")}
-                  className={`min-h-[38px] px-3.5 rounded-xl font-bold shrink-0 transition-all border flex items-center gap-2 active:scale-95 ${
-                    fiberFilter === "CRITICAL"
-                      ? "bg-rose-500 text-white border-rose-400 shadow-sm"
-                      : "bg-rose-950/40 border-rose-900/60 text-rose-300 hover:text-white"
-                  }`}
-                >
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse" />
-                  Atenuação Severa ({stats.critical})
-                </button>
-                <button
-                  onClick={() => setFiberFilter("WARNING")}
-                  className={`min-h-[38px] px-3.5 rounded-xl font-bold shrink-0 transition-all border flex items-center gap-2 active:scale-95 ${
-                    fiberFilter === "WARNING"
-                      ? "bg-amber-500 text-slate-950 border-amber-400 shadow-sm"
-                      : "bg-amber-950/40 border-amber-900/60 text-amber-300 hover:text-white"
-                  }`}
-                >
-                  <span className="h-2 w-2 rounded-full bg-amber-400" />
-                  Degradação Leve ({stats.warning})
-                </button>
-                <button
-                  onClick={() => setFiberFilter("HEALTHY")}
-                  className={`min-h-[38px] px-3.5 rounded-xl font-bold shrink-0 transition-all border flex items-center gap-2 active:scale-95 ${
-                    fiberFilter === "HEALTHY"
-                      ? "bg-emerald-500 text-slate-950 border-emerald-400 shadow-sm"
-                      : "bg-emerald-950/40 border-emerald-900/60 text-emerald-300 hover:text-white"
-                  }`}
-                >
-                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                  Sinal OK ({stats.good})
-                </button>
-                <button
-                  onClick={() => setFiberFilter("STEP_DROP")}
-                  className={`min-h-[38px] px-3.5 rounded-xl font-bold shrink-0 transition-all border flex items-center gap-2 active:scale-95 ${
-                    fiberFilter === "STEP_DROP"
-                      ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
-                      : "bg-slate-950 border-slate-800 text-slate-300 hover:text-white"
-                  }`}
-                >
-                  <Zap className="h-3.5 w-3.5 text-amber-400" />
-                  Degraus ({streetGroups.filter((g) => !!g.stepDropNotice).length})
-                </button>
-                <button
-                  onClick={() => setFiberFilter("PREVENTIVE")}
-                  className={`min-h-[38px] px-3.5 rounded-xl font-bold shrink-0 transition-all border flex items-center gap-2 active:scale-95 ${
-                    fiberFilter === "PREVENTIVE"
-                      ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
-                      : "bg-slate-950 border-slate-800 text-amber-300 hover:text-white"
-                  }`}
-                >
-                  <TrendingDown className="h-3.5 w-3.5 text-amber-400" />
-                  Degradação Lenta ({preventiveReport.degradedClients.length})
-                </button>
-              </div>
+        {/* CONTEÚDO DA PON SELECIONADA */}
+        {activeAnalysis ? (
+          <>
+            {/* CHIPS HORIZONTAIS UNIFICADOS (RESUMO + FILTRO RÁPIDO, ALTURA >= 44px) */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1 touch-pan-x">
+              {(
+                [
+                  { id: "ALL", label: "Todos", count: stats.total, dot: "bg-slate-300" },
+                  { id: "HEALTHY", label: "Sinal Normal", count: stats.good, dot: "bg-emerald-400" },
+                  { id: "WARNING", label: "Atenção", count: stats.warning, dot: "bg-amber-400" },
+                  { id: "CRITICAL", label: "Críticos", count: stats.critical, dot: "bg-rose-500" },
+                  { id: "LOS", label: "Sem Luz", count: stats.offline, dot: "bg-slate-500" },
+                  {
+                    id: "STEP_DROP",
+                    label: "Degraus",
+                    count: streetGroups.filter((g) => !!g.stepDropNotice).length,
+                    dot: "bg-amber-300",
+                  },
+                  {
+                    id: "PREVENTIVE",
+                    label: "Preventivo",
+                    count: preventiveReport.degradedClients.length,
+                    dot: "bg-amber-400",
+                  },
+                ] as const
+              ).map((chip) => {
+                const isActive = fiberFilter === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setFiberFilter(chip.id)}
+                    className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold shrink-0 inline-flex items-center gap-2 transition-colors active:scale-95 ${
+                      isActive
+                        ? sunMode
+                          ? "bg-slate-900 text-white border-slate-900"
+                          : "bg-white text-slate-950 border-white font-bold"
+                        : sunMode
+                          ? "bg-white border-slate-300 text-slate-900 hover:bg-slate-100"
+                          : "bg-[#111827] border-white/[0.08] text-slate-200 hover:border-white/20"
+                    }`}
+                  >
+                    <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${chip.dot}`} />
+                    <span>{chip.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums ${
+                        isActive
+                          ? sunMode
+                            ? "bg-white/20 text-white"
+                            : "bg-slate-900/15 text-slate-950"
+                          : sunMode
+                            ? "bg-slate-100 text-slate-800"
+                            : "bg-white/[0.07] text-slate-300"
+                      }`}
+                    >
+                      {chip.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* CAMPO DE BUSCA RÁPIDA DE ENDEREÇO / RUA */}
+            {/* BARRA DE BUSCA (44px) + BOTÃO LIMPAR */}
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por Rua, Bairro, Número do Imóvel ou Referência..."
-                className="pl-11 pr-11 h-12 bg-slate-900/95 border-slate-700 text-xs sm:text-sm rounded-2xl text-white placeholder:text-slate-400 focus-visible:ring-emerald-500 shadow-sm font-medium"
+                placeholder="Buscar por Rua, Bairro, Número ou Referência..."
+                className={`pl-10 pr-12 h-11 rounded-xl text-sm font-medium ${
+                  sunMode
+                    ? "bg-white border-slate-300 text-slate-950 placeholder:text-slate-500"
+                    : "bg-[#111827] border-white/[0.1] text-white placeholder:text-slate-400"
+                }`}
               />
               {search && (
                 <button
+                  type="button"
                   onClick={() => setSearch("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white p-2 rounded-xl active:scale-95"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg flex items-center justify-center text-slate-300 hover:text-white active:scale-95"
                   title="Limpar busca"
+                  aria-label="Limpar busca"
                 >
                   ✕
                 </button>
               )}
+            </div>
+
+            {/* CONTROLES DE VISÃO DA REDE (DESKTOP / COMPACTO) */}
+            <div className="hidden md:flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-hide">
+              {(
+                [
+                  { id: "STREETS", label: `Por Ruas (${streetGroups.length})`, icon: MapPin },
+                  { id: "CASCADE", label: "Cascata CTO", icon: Split },
+                  { id: "TOPOLOGY", label: "Diagrama Unifilar", icon: Layers },
+                  { id: "MAP", label: "Mapa Operacional", icon: Compass },
+                  { id: "PREVENTIVE", label: `Preventivo (${preventiveReport.degradedClients.length})`, icon: TrendingDown },
+                  { id: "CRITICAL", label: `Críticos (${stats.critical + stats.offline})`, icon: ShieldAlert },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const active = viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setViewMode(tab.id)}
+                    className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 shrink-0 border transition-colors ${
+                      active
+                        ? "bg-emerald-500 text-slate-950 border-emerald-400 font-bold"
+                        : "bg-[#111827] border-white/[0.08] text-slate-200 hover:border-white/20"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* ========================================================= */}
@@ -1070,38 +1024,55 @@ export function TecnicoView() {
                             variant="outline"
                             size="sm"
                             onClick={() => shareStreetAlert(group)}
-                            className="h-10 px-3 text-xs sm:text-sm border-emerald-500/50 text-emerald-300 hover:text-white gap-1.5 bg-emerald-950/40 hover:bg-emerald-600 rounded-xl font-bold active:scale-95 transition-all shadow-sm"
+                            className={`h-11 px-4 text-sm rounded-xl font-bold gap-2 active:scale-95 transition-colors flex-1 sm:flex-initial ${
+                              sunMode
+                                ? "bg-emerald-50 border-emerald-500 text-emerald-800 hover:bg-emerald-100"
+                                : "border-emerald-500/40 text-emerald-300 bg-emerald-500/10 hover:bg-emerald-600 hover:text-white"
+                            }`}
                             title="Enviar alerta no WhatsApp da equipe"
                           >
-                            <Share2 className="h-3.5 w-3.5" />
+                            <Share2 className="h-4 w-4" />
                             WhatsApp
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => openStreetMaps(group.street, group.neighborhood)}
-                            className="h-10 px-3 text-xs sm:text-sm border-slate-700 text-slate-200 hover:text-white gap-1.5 bg-slate-900 rounded-xl font-bold active:scale-95 transition-all shadow-sm"
+                            className={`h-11 px-4 text-sm rounded-xl font-bold gap-2 active:scale-95 transition-colors flex-1 sm:flex-initial ${
+                              sunMode
+                                ? "bg-slate-100 border-slate-400 text-slate-900 hover:bg-slate-200"
+                                : "border-white/[0.12] text-slate-100 bg-[#0B1120] hover:bg-white/[0.08]"
+                            }`}
                           >
-                            <Navigation className="h-3.5 w-3.5" />
+                            <Navigation className="h-4 w-4 text-sky-400" />
                             Maps
                           </Button>
                         </div>
                       </div>
 
-                      {/* DIAGNÓSTICOS INTELIGENTES DE CAUSA RAIZ */}
+                      {/* DIAGNÓSTICOS INTELIGENTES DE CAUSA RAIZ (LEITURA >= 13px AO AR LIVRE) */}
                       {group.diagnostics.length > 0 && (
-                        <div className="divide-y divide-slate-800/60 border-b border-slate-800">
+                        <div className="divide-y divide-white/[0.06] border-b border-white/[0.08]">
                           {group.diagnostics.map((diag, dIdx) => (
                             <div
                               key={dIdx}
-                              className={`p-2.5 text-xs flex items-start gap-2.5 ${diag.severity === "critical"
-                                  ? "bg-rose-950/30 text-rose-200"
+                              className={`p-3.5 text-[13px] leading-[1.4] flex items-start gap-3 ${
+                                diag.severity === "critical"
+                                  ? sunMode
+                                    ? "bg-rose-50 text-rose-950"
+                                    : "bg-rose-500/10 text-rose-100"
                                   : diag.severity === "warning"
-                                    ? "bg-amber-950/30 text-amber-200"
+                                    ? sunMode
+                                      ? "bg-amber-50 text-amber-950"
+                                      : "bg-amber-500/10 text-amber-100"
                                     : diag.severity === "ok"
-                                      ? "bg-emerald-950/20 text-emerald-300"
-                                      : "bg-sky-950/20 text-sky-200"
-                                }`}
+                                      ? sunMode
+                                        ? "bg-emerald-50 text-emerald-950"
+                                        : "bg-emerald-500/10 text-emerald-100"
+                                      : sunMode
+                                        ? "bg-sky-50 text-sky-950"
+                                        : "bg-sky-500/10 text-sky-100"
+                              }`}
                             >
                               <div className="shrink-0 mt-0.5">
                                 {diag.severity === "critical" ? (
@@ -1116,27 +1087,28 @@ export function TecnicoView() {
                               </div>
                               <div className="space-y-1 min-w-0 flex-1">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="font-bold text-white text-[11px] flex items-center gap-1">
-                                    {diag.title}
-                                  </span>
+                                  <span className="font-bold text-sm">{diag.title}</span>
                                   <Badge
                                     variant="outline"
-                                    className={`text-[9px] px-1.5 py-0 uppercase font-mono ${diag.severity === "critical"
-                                        ? "border-rose-500/50 text-rose-300 bg-rose-950/40"
+                                    className={`text-xs px-2 py-0.5 font-mono ${
+                                      diag.severity === "critical"
+                                        ? "border-rose-500/40 text-rose-300 bg-rose-500/15"
                                         : diag.severity === "warning"
-                                          ? "border-amber-500/50 text-amber-300 bg-amber-950/40"
-                                          : "border-emerald-500/50 text-emerald-300 bg-emerald-950/40"
-                                      }`}
+                                          ? "border-amber-500/40 text-amber-300 bg-amber-500/15"
+                                          : "border-emerald-500/40 text-emerald-300 bg-emerald-500/15"
+                                    }`}
                                   >
                                     {diag.summary}
                                   </Badge>
                                 </div>
-                                <p className="text-[11px] leading-tight text-slate-300">
+                                <p className={`text-[13px] leading-[1.4] ${sunMode ? "text-slate-800" : "text-slate-200"}`}>
                                   {diag.details}
                                 </p>
-                                <div className="pt-0.5 flex items-center gap-1.5 text-[10px] text-amber-300 font-mono">
-                                  <Wrench className="h-3 w-3 shrink-0 text-amber-400" />
-                                  <span><strong>Ação Recomendada:</strong> {diag.action}</span>
+                                <div className={`pt-0.5 flex items-center gap-1.5 text-xs font-medium ${sunMode ? "text-amber-800" : "text-amber-300"}`}>
+                                  <Wrench className="h-3.5 w-3.5 shrink-0" />
+                                  <span>
+                                    <strong>Ação:</strong> {diag.action}
+                                  </span>
                                 </div>
                               </div>
                             </div>
@@ -1206,59 +1178,90 @@ export function TecnicoView() {
 
                           if (filteredClients.length === 0) return null;
 
-                          // 1. CASO EDIFÍCIO / CONDOMÍNIO (múltiplos assinantes no mesmo número predial)
+                          // 1. CASO EDIFÍCIO / CONDOMÍNIO (Cabeçalho recolhível accordion + média de sinal)
                           if (point.isBuilding) {
+                            const isCollapsed = Boolean(collapsedBuildings[point.pointId]);
                             return (
                               <div
                                 key={point.pointId}
-                                className="rounded-2xl border-2 border-indigo-500/40 bg-slate-900/95 overflow-hidden shadow-md space-y-0"
+                                className={`rounded-xl border overflow-hidden ${
+                                  sunMode
+                                    ? "bg-white border-slate-300"
+                                    : "bg-[#111827] border-white/[0.1]"
+                                }`}
                               >
-                                {/* CABEÇALHO DO EDIFÍCIO / CONDOMÍNIO */}
-                                <div className="p-3 bg-indigo-950/60 border-b border-indigo-500/30 flex items-start justify-between gap-2.5">
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      <div className="h-7 w-7 rounded-lg bg-indigo-500/30 text-indigo-300 flex items-center justify-center shrink-0 border border-indigo-500/40">
-                                        <Building2 className="h-4 w-4" />
-                                      </div>
-                                      <span className="font-extrabold text-white text-sm sm:text-base">
-                                        Edifício / Condomínio · Nº {point.displayNumber}
-                                      </span>
-                                      <Badge
-                                        variant="outline"
-                                        className="text-[10px] px-2 py-0.5 border-indigo-500/50 text-indigo-300 bg-indigo-950/80 font-mono font-bold"
-                                      >
-                                        {point.clients.length} Assinantes
-                                      </Badge>
-                                      {point.buildingStatus === "HEALTHY" && (
-                                        <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-emerald-500/60 text-emerald-300 bg-emerald-950/60 font-bold">
-                                          Prumada OK ({point.avgRx.toFixed(1)} dBm)
-                                        </Badge>
-                                      )}
-                                      {point.buildingStatus === "PARTIAL_DEFECT" && (
-                                        <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-amber-500/70 text-amber-200 bg-amber-950/70 font-extrabold">
-                                          ⚠️ Falha Interna em Apto
-                                        </Badge>
-                                      )}
-                                      {(point.buildingStatus === "BUILDING_FAILURE" || point.buildingStatus === "ALL_OFFLINE") && (
-                                        <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-rose-500/70 text-rose-200 bg-rose-950/70 font-extrabold animate-pulse">
-                                          🚨 Falha na Entrada Geral
-                                        </Badge>
-                                      )}
+                                {/* CABEÇALHO RECOLHÍVEL DO EDIFÍCIO / CONDOMÍNIO */}
+                                <div
+                                  className={`p-3 flex items-start justify-between gap-2.5 ${
+                                    sunMode
+                                      ? "bg-indigo-50 border-b border-slate-200"
+                                      : "bg-[#0B1120]/80 border-b border-white/[0.06]"
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCollapsedBuildings((prev) => ({
+                                        ...prev,
+                                        [point.pointId]: !prev[point.pointId],
+                                      }))
+                                    }
+                                    className="min-w-0 flex-1 text-left flex items-start gap-2.5 min-h-[44px]"
+                                  >
+                                    <div className="h-9 w-9 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center shrink-0 border border-indigo-500/30 mt-0.5">
+                                      <Building2 className="h-4 w-4" />
                                     </div>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span
+                                          className={`font-bold text-sm ${
+                                            sunMode ? "text-slate-950" : "text-white"
+                                          }`}
+                                        >
+                                          Condomínio / Edifício · Nº {point.displayNumber}
+                                        </span>
+                                        <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-white/[0.06] text-slate-300 border border-white/[0.08]">
+                                          {point.clients.length} unid.
+                                        </span>
+                                        <span
+                                          className={`px-2 py-0.5 rounded-full text-xs font-mono font-semibold border ${
+                                            point.buildingStatus === "HEALTHY"
+                                              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                              : point.buildingStatus === "PARTIAL_DEFECT"
+                                                ? "bg-amber-500/15 text-amber-300 border-amber-500/35"
+                                                : "bg-rose-500/15 text-rose-300 border-rose-500/35"
+                                          }`}
+                                        >
+                                          Média {point.avgRx.toFixed(1)} dBm
+                                        </span>
+                                      </div>
 
-                                    {point.buildingDiagnostic && point.buildingStatus !== "HEALTHY" && (
-                                      <p className="text-xs text-amber-200/90 mt-1.5 pl-9 leading-relaxed font-medium">
-                                        <strong>Diagnóstico:</strong> {point.buildingDiagnostic.description}{" "}
-                                        <span className="text-slate-300 block sm:inline mt-0.5 font-normal">({point.buildingDiagnostic.action})</span>
-                                      </p>
-                                    )}
-                                  </div>
+                                      {point.buildingDiagnostic &&
+                                        point.buildingStatus !== "HEALTHY" && (
+                                          <p className="text-[13px] text-amber-200 mt-1 leading-[1.4]">
+                                            {point.buildingDiagnostic.description}
+                                          </p>
+                                        )}
+                                    </div>
+                                    <span className="mt-2 text-slate-400 shrink-0">
+                                      {isCollapsed ? (
+                                        <ChevronRight className="h-4 w-4" />
+                                      ) : (
+                                        <ChevronDown className="h-4 w-4" />
+                                      )}
+                                    </span>
+                                  </button>
 
                                   <Button
                                     variant="outline"
                                     size="icon"
-                                    onClick={() => openStreetMaps(group.street, `${group.neighborhood} Nº ${point.displayNumber}`)}
-                                    className="h-10 w-10 rounded-xl text-indigo-300 hover:text-white hover:bg-indigo-900/60 border-indigo-500/40 bg-indigo-950/40 shrink-0 shadow-sm active:scale-90 transition-transform"
+                                    onClick={() =>
+                                      openStreetMaps(
+                                        group.street,
+                                        `${group.neighborhood} Nº ${point.displayNumber}`,
+                                      )
+                                    }
+                                    className="h-11 w-11 rounded-xl border-white/[0.1] bg-[#111827] text-emerald-400 hover:bg-emerald-500/15 shrink-0"
                                     title="Abrir condomínio no Maps"
                                   >
                                     <ExternalLink className="h-4 w-4" />
@@ -1266,191 +1269,43 @@ export function TecnicoView() {
                                 </div>
 
                                 {/* LISTA DE APARTAMENTOS DO EDIFÍCIO */}
-                                <div className="p-2.5 space-y-2 bg-slate-950/40">
-                                  {filteredClients.map((client) => {
-                                    const rx = client.onuRxPower || client.oltReceivePower || 0;
-                                    const isCritical = rx !== 0 && rx < -26.9;
-                                    const isWarning = rx !== 0 && rx >= -26.9 && rx < -23;
-                                    const isOffline = rx === 0 || client.status !== "ON LINE";
-                                    const clientDiag = diagnoseClientFault(client, group.clients);
-                                    const clientTrend = getClientTrend(client);
-
-                                    return (
-                                      <div
+                                {!isCollapsed && (
+                                  <div className="p-2.5 space-y-2">
+                                    {filteredClients.map((client) => (
+                                      <FieldUnitCard
                                         key={client.id}
-                                        className={`p-3 rounded-xl border border-l-[6px] text-xs flex items-center justify-between gap-3 shadow-sm transition-all ${
-                                          isCritical
-                                            ? "border-l-rose-500 bg-rose-950/25 border-rose-500/50 text-rose-100"
-                                            : isWarning
-                                            ? "border-l-amber-500 bg-amber-950/20 border-amber-500/40 text-amber-100"
-                                            : isOffline
-                                            ? "border-l-slate-600 bg-slate-950/70 border-slate-800 text-slate-400"
-                                            : "border-l-emerald-500 bg-slate-900/90 border-slate-800 text-slate-100"
-                                        }`}
-                                      >
-                                        <div className="min-w-0 flex-1">
-                                          <div className="flex items-center gap-2 font-bold flex-wrap">
-                                            <span className="text-white text-xs sm:text-sm font-extrabold tracking-tight">
-                                              {client.reference ? client.reference : `Unidade / ONU #${client.onuNumber}`}
-                                            </span>
-                                            {client.distance != null && client.distance > 0 && (
-                                              <span className="text-xs font-mono text-sky-400 font-semibold px-1.5 py-0.5 rounded-md bg-sky-950/60 border border-sky-800/60 flex items-center gap-1">
-                                                <Ruler className="h-3 w-3" /> {client.distance >= 1000 ? `${(client.distance / 1000).toFixed(2)} km` : `${client.distance} m`}
-                                              </span>
-                                            )}
-                                            {point.buildingStatus === "PARTIAL_DEFECT" && isCritical && (
-                                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-500/60 text-amber-300 bg-amber-950/60 font-bold">
-                                                Cabo interno do apto
-                                              </Badge>
-                                            )}
-                                            {clientDiag.type === "LASER_ANOMALY" && (
-                                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-rose-500/60 text-rose-300 bg-rose-950/60 font-bold">
-                                                Laser ONU
-                                              </Badge>
-                                            )}
-                                            {clientTrend.isDegrading && (
-                                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-500/60 text-amber-300 bg-amber-950/60 flex items-center gap-1 font-mono font-bold">
-                                                <TrendingDown className="h-3 w-3 text-amber-400" />
-                                                {clientTrend.deltaDb} dB
-                                              </Badge>
-                                            )}
-                                          </div>
-                                          <div className="text-xs text-slate-300 font-mono mt-1 flex items-center gap-2 flex-wrap">
-                                            <span className="text-slate-200 font-medium truncate max-w-[150px] sm:max-w-none">Ref: {client.clientName}</span>
-                                            <span className="text-slate-400">• ONU #{client.onuNumber || "?"}</span>
-                                            <button
-                                              onClick={() => copyToClipboard(client.ppoe, "Login PPPoE")}
-                                              className="text-slate-300 hover:text-emerald-400 flex items-center gap-1 underline underline-offset-2 transition-colors cursor-pointer"
-                                              title="Clique para copiar PPPoE"
-                                            >
-                                              <span>{client.ppoe || "Sem login"}</span>
-                                              <Copy className="h-2.5 w-2.5 text-slate-400" />
-                                            </button>
-                                          </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-2.5 shrink-0">
-                                          <OpticalPowerGauge
-                                            rxPower={rx}
-                                            status={client.status}
-                                            showGaugeBar={true}
-                                            size="md"
-                                            direction="ONU_RX"
-                                            capturedAt={activeAnalysis.createdAt}
-                                          />
-
-                                          <Button
-                                            variant="outline"
-                                            size="icon"
-                                            onClick={() => openMaps(client)}
-                                            className="h-10 w-10 sm:h-9 sm:w-9 rounded-xl bg-slate-800/90 hover:bg-emerald-500 hover:text-slate-950 text-emerald-400 border border-slate-700/80 flex items-center justify-center active:scale-90 transition-all shadow-sm"
-                                            title="Abrir localização no Maps"
-                                          >
-                                            <ExternalLink className="h-4 w-4" />
-                                          </Button>
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
+                                        client={client}
+                                        isBuildingUnit
+                                        buildingPartialDefect={
+                                          point.buildingStatus === "PARTIAL_DEFECT"
+                                        }
+                                        clientDiag={diagnoseClientFault(client, group.clients)}
+                                        clientTrend={getClientTrend(client)}
+                                        sunMode={sunMode}
+                                        onCopyPpoe={(ppoe) =>
+                                          copyToClipboard(ppoe, "Login PPPoE")
+                                        }
+                                        onOpenMaps={(c) => openMaps(c)}
+                                      />
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             );
                           }
 
                           // 2. CASO CASA INDIVIDUAL (imóvel independente)
-                          return filteredClients.map((client) => {
-                            const rx = client.onuRxPower || client.oltReceivePower || 0;
-                            const isCritical = rx !== 0 && rx < -26.9;
-                            const isWarning = rx !== 0 && rx >= -26.9 && rx < -23;
-                            const isOffline = rx === 0 || client.status !== "ON LINE";
-                            const clientDiag = diagnoseClientFault(client, group.clients);
-                            const clientTrend = getClientTrend(client);
-
-                            return (
-                              <div
-                                key={client.id}
-                                className={`p-3 rounded-2xl border border-l-[6px] text-xs flex items-center justify-between gap-3 shadow-sm transition-all ${
-                                  isCritical
-                                    ? "border-l-rose-500 bg-rose-950/25 border-rose-500/50 text-rose-100"
-                                    : isWarning
-                                    ? "border-l-amber-500 bg-amber-950/20 border-amber-500/40 text-amber-100"
-                                    : isOffline
-                                    ? "border-l-slate-600 bg-slate-950/70 border-slate-800 text-slate-400"
-                                    : "border-l-emerald-500 bg-slate-900/90 border-slate-800/90 text-slate-100"
-                                }`}
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-2 font-bold flex-wrap">
-                                    <div className="h-6 w-6 rounded-md bg-slate-800 text-slate-300 flex items-center justify-center shrink-0">
-                                      <Home className="h-3.5 w-3.5 text-slate-300" />
-                                    </div>
-                                    <span className="text-white text-sm sm:text-base font-extrabold tracking-tight">
-                                      Nº {client.number || "S/N"}
-                                    </span>
-                                    {client.reference && (
-                                      <span className="text-xs text-slate-300 font-medium">
-                                        ({client.reference})
-                                      </span>
-                                    )}
-                                    {client.distance != null && client.distance > 0 && (
-                                      <span className="text-xs font-mono text-sky-400 font-semibold px-1.5 py-0.5 rounded-md bg-sky-950/60 border border-sky-800/60 flex items-center gap-1">
-                                        <Ruler className="h-3 w-3" /> {client.distance >= 1000 ? `${(client.distance / 1000).toFixed(2)} km` : `${client.distance} m`} OLT
-                                      </span>
-                                    )}
-                                    {clientDiag.type === "ISOLATED_DROP" && (
-                                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-500/60 text-amber-300 bg-amber-950/60 font-bold">
-                                        Drop / Conector
-                                      </Badge>
-                                    )}
-                                    {clientDiag.type === "LASER_ANOMALY" && (
-                                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-rose-500/60 text-rose-300 bg-rose-950/60 font-bold">
-                                        Laser ONU Anômalo
-                                      </Badge>
-                                    )}
-                                    {clientTrend.isDegrading && (
-                                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-500/60 text-amber-300 bg-amber-950/60 flex items-center gap-1 font-mono font-bold">
-                                        <TrendingDown className="h-3 w-3 text-amber-400" />
-                                        {clientTrend.deltaDb} dB
-                                      </Badge>
-                                    )}
-                                  </div>
-                                  <div className="text-xs text-slate-300 font-mono mt-1 flex items-center gap-2 flex-wrap">
-                                    <span className="text-slate-200 font-medium truncate max-w-[150px] sm:max-w-none">Ref: {client.clientName}</span>
-                                    <span className="text-slate-400">• ONU #{client.onuNumber || "?"}</span>
-                                    <button
-                                      onClick={() => copyToClipboard(client.ppoe, "Login PPPoE")}
-                                      className="text-slate-300 hover:text-emerald-400 flex items-center gap-1 underline underline-offset-2 transition-colors cursor-pointer"
-                                      title="Clique para copiar PPPoE"
-                                    >
-                                      <span>{client.ppoe || "Sem login"}</span>
-                                      <Copy className="h-2.5 w-2.5 text-slate-400" />
-                                    </button>
-                                  </div>
-                                </div>
-
-                                <div className="flex items-center gap-2.5 shrink-0">
-                                  <OpticalPowerGauge
-                                    rxPower={rx}
-                                    status={client.status}
-                                    showGaugeBar={true}
-                                    size="md"
-                                    direction="ONU_RX"
-                                    capturedAt={activeAnalysis.createdAt}
-                                  />
-
-                                  <Button
-                                    variant="outline"
-                                    size="icon"
-                                    onClick={() => openMaps(client)}
-                                    className="h-10 w-10 sm:h-9 sm:w-9 rounded-xl bg-slate-800/90 hover:bg-emerald-500 hover:text-slate-950 text-emerald-400 border border-slate-700/80 flex items-center justify-center active:scale-90 transition-all shadow-sm"
-                                    title="Abrir casa no Google Maps"
-                                  >
-                                    <ExternalLink className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              </div>
-                            );
-                          });
+                          return filteredClients.map((client) => (
+                            <FieldUnitCard
+                              key={client.id}
+                              client={client}
+                              clientDiag={diagnoseClientFault(client, group.clients)}
+                              clientTrend={getClientTrend(client)}
+                              sunMode={sunMode}
+                              onCopyPpoe={(ppoe) => copyToClipboard(ppoe, "Login PPPoE")}
+                              onOpenMaps={(c) => openMaps(c)}
+                            />
+                          ));
                         })}
                       </div>
                     </div>
