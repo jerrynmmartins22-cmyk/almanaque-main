@@ -25,15 +25,18 @@ import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
 import { StructureStreetsRanking } from "@/components/noc/StructureStreetsRanking";
 import type { Analysis, TopsappRecord, Unm2000Record, TelemetryRecord, ClientData, City, Pop, Olt, Board, Port } from "@/types/olt";
 import { 
-  fetchHierarchyFromDb, 
   saveHierarchyToDb, 
-  fetchAnalysesFromDb, 
   saveAnalysisToDb,
   saveAllAnalysesToDb,
   deleteAnalysisFromDb,
-  subscribeToRealtimeUpdates 
 } from "@/services/dataService";
-import { loadAnalyses, loadHierarchy } from "@/utils/storage";
+import { useNocData } from "@/hooks/useNocData";
+import {
+  isNocSessionAuthenticated,
+  saveNocPin,
+  setNocSessionAuthenticated,
+  verifyNocPin,
+} from "@/utils/pinAuth";
 import { mergeData, classifySignal } from "@/utils/data-merger";
 import { analyzePonHealth } from "@/utils/pon-analyzer";
 
@@ -42,17 +45,15 @@ export const Route = createFileRoute("/callcenter")({ component: CallCenterView 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 function CallCenterView() {
-  const [cities, setCities] = useState<City[]>([]);
-  const [analyses, setAnalyses] = useState<Analysis[]>([]);
+  const { cities, analyses, setCities, setAnalyses, syncNow } = useNocData();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activePortId, setActivePortId] = useState<string | undefined>();
   const [forceSyncing, setForceSyncing] = useState(false);
 
-  // Segurança com PIN de Acesso ao NOC (Padrão: 1234)
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return sessionStorage.getItem("almanaque_noc_authed") === "true";
-  });
+  // Segurança com PIN de Acesso ao NOC (hash SHA-256)
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() =>
+    isNocSessionAuthenticated(),
+  );
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState("");
   const [showChangePin, setShowChangePin] = useState(false);
@@ -82,11 +83,11 @@ function CallCenterView() {
   const [signal, setSignal] = useState<SignalFilter>("ALL");
   const [sort, setSort] = useState<SortKey>("onu");
 
-  const handleLogin = (e?: React.FormEvent) => {
+  const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const currentPin = localStorage.getItem("almanaque_noc_pin") || "1234";
-    if (pinInput.trim() === currentPin) {
-      sessionStorage.setItem("almanaque_noc_authed", "true");
+    const ok = await verifyNocPin(pinInput);
+    if (ok) {
+      setNocSessionAuthenticated(true);
       setIsAuthenticated(true);
       setPinError("");
       toast.success("Acesso autorizado ao NOC!");
@@ -97,22 +98,22 @@ function CallCenterView() {
   };
 
   const handleLogout = () => {
-    sessionStorage.removeItem("almanaque_noc_authed");
+    setNocSessionAuthenticated(false);
     setIsAuthenticated(false);
     setPinInput("");
     toast.info("Painel do NOC bloqueado.");
   };
 
-  const handleChangePin = (e: React.FormEvent) => {
+  const handleChangePin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPin.trim().length < 4) {
-      toast.error("O PIN deve ter no mínimo 4 dígitos.");
-      return;
+    try {
+      await saveNocPin(newPin);
+      toast.success("Novo PIN gravado com sucesso!");
+      setShowChangePin(false);
+      setNewPin("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao salvar PIN.");
     }
-    localStorage.setItem("almanaque_noc_pin", newPin.trim());
-    toast.success("Novo PIN gravado com sucesso!");
-    setShowChangePin(false);
-    setNewPin("");
   };
 
   const handleExportBackup = () => {
@@ -172,53 +173,11 @@ function CallCenterView() {
   };
 
   useEffect(() => {
-    const init = async () => {
-      const [dbAnalyses, dbHierarchy] = await Promise.all([
-        fetchAnalysesFromDb(),
-        fetchHierarchyFromDb(),
-      ]);
-
-      const localAnalyses = loadAnalyses();
-      const localHierarchy = loadHierarchy();
-
-      let finalList = dbAnalyses;
-      let finalH = dbHierarchy;
-
-      // Se o computador local tiver dados mais recentes ou o banco estiver vazio/teste, sincroniza para a nuvem
-      if (localAnalyses.length > dbAnalyses.length) {
-        finalList = localAnalyses;
-        await saveAllAnalysesToDb(localAnalyses);
-        toast.info(`${localAnalyses.length} análises locais sincronizadas para o Supabase!`);
-      }
-
-      if (localHierarchy.length > 0 && (!dbHierarchy.length || (dbHierarchy.length === 1 && dbHierarchy[0].name === "Teste Cidade"))) {
-        finalH = localHierarchy;
-        await saveHierarchyToDb(localHierarchy);
-        toast.info("Hierarquia de OLTs sincronizada para o Supabase!");
-      }
-
-      setAnalyses(finalList);
-      setCities(finalH);
-      if (finalList[0]) {
-        setActiveId(finalList[0].id);
-        setActivePortId(finalList[0].portId);
-      }
-    };
-    init();
-
-    const unsubscribe = subscribeToRealtimeUpdates(
-      async () => {
-        const list = await fetchAnalysesFromDb();
-        setAnalyses(list);
-      },
-      async () => {
-        const h = await fetchHierarchyFromDb();
-        setCities(h);
-      }
-    );
-
-    return () => unsubscribe();
-  }, []);
+    if (!activeId && analyses.length > 0) {
+      setActiveId(analyses[0].id);
+      setActivePortId(analyses[0].portId);
+    }
+  }, [activeId, analyses]);
 
   // Atalho Ctrl+K / Cmd+K para Busca Global Cross-PON
   useEffect(() => {
@@ -783,14 +742,7 @@ function CallCenterView() {
               <Lock className="h-3.5 w-3.5" />
             </Button>
 
-            <SupabaseConfigDialog onSaved={async () => {
-              const [list, h] = await Promise.all([
-                fetchAnalysesFromDb(),
-                fetchHierarchyFromDb(),
-              ]);
-              setAnalyses(list);
-              setCities(h);
-            }} />
+            <SupabaseConfigDialog onSaved={() => void syncNow(true)} />
           </div>
         </div>
       </header>

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   Power,
   Search,
@@ -41,11 +41,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Toaster, toast } from "sonner";
-import {
-  fetchHierarchyFromDb,
-  fetchAnalysesFromDb,
-  subscribeToRealtimeUpdates
-} from "@/services/dataService";
+import { useNocData } from "@/hooks/useNocData";
 import { analyzeCascade, type CascadeReport } from "@/utils/cascade-analyzer";
 import {
   getCanonicalStreetKey,
@@ -69,7 +65,11 @@ import {
 import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
 import { UnifilarTopology } from "@/components/noc/UnifilarTopology";
 import { OpticalPowerGauge } from "@/components/noc/OpticalPowerGauge";
-import { FtthMapContainer } from "@/components/gis/FtthMapContainer";
+const FtthMapContainer = lazy(() =>
+  import("@/components/gis/FtthMapContainer").then((m) => ({
+    default: m.FtthMapContainer,
+  })),
+);
 import type { City, Analysis, ClientData } from "@/types/olt";
 
 export const Route = createFileRoute("/")({ component: TecnicoView });
@@ -78,12 +78,16 @@ type ViewMode = "STREETS" | "CASCADE" | "TOPOLOGY" | "MAP" | "PREVENTIVE" | "CRI
 export type FiberFilter = "ALL" | "LOS" | "CRITICAL" | "WARNING" | "HEALTHY" | "STEP_DROP" | "PREVENTIVE";
 
 export function TecnicoView() {
-  const [cities, setCities] = useState<City[]>([]);
-  const [analyses, setAnalyses] = useState<Analysis[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
-  const [lastSync, setLastSync] = useState<Date>(new Date());
-  const [isOnline, setIsOnline] = useState<boolean>(() => typeof navigator !== "undefined" ? navigator.onLine : true);
+  const {
+    cities,
+    analyses,
+    setAnalyses,
+    loading,
+    syncing,
+    lastSync,
+    isOnline,
+    syncNow,
+  } = useNocData({ enableNetworkToasts: true });
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
 
   // Seleção de infraestrutura
@@ -96,7 +100,6 @@ export function TecnicoView() {
   const [fiberFilter, setFiberFilter] = useState<FiberFilter>("ALL");
   const [search, setSearch] = useState("");
   const [streetNumberRanges, setStreetNumberRanges] = useState<Record<string, string>>({});
-  const isFetchingRef = useRef(false);
 
   // Modo Sol (Alto Contraste para Uso sob Luz Solar Externa)
   const [sunMode, setSunMode] = useState<boolean>(() => {
@@ -134,68 +137,11 @@ export function TecnicoView() {
     }
   };
 
-  const loadData = async (showToast = false) => {
-    if (isFetchingRef.current) return;
-    isFetchingRef.current = true;
-    setSyncing(true);
-    try {
-      const [h, a] = await Promise.all([
-        fetchHierarchyFromDb(),
-        fetchAnalysesFromDb(),
-      ]);
-      setCities(h || []);
-      setAnalyses(a || []);
-      setLastSync(new Date());
-
-      if (!selectedCityId && h && h.length > 0) {
-        setSelectedCityId(h[0].id);
-      }
-
-      if (showToast) {
-        toast.success("Dados sincronizados com o banco de dados!");
-      }
-    } catch (err) {
-      console.error(err);
-      if (showToast) toast.error("Falha ao sincronizar dados com o banco.");
-    } finally {
-      isFetchingRef.current = false;
-      setLoading(false);
-      setSyncing(false);
-    }
-  };
-
   useEffect(() => {
-    loadData();
-
-    const handleOnline = () => {
-      setIsOnline(true);
-      toast.success("Conexão restabelecida! Sincronizando com a nuvem...");
-      loadData();
-    };
-
-    const handleOffline = () => {
-      setIsOnline(false);
-      toast.info("Modo Offline ativado: Usando dados salvos em cache no aparelho.");
-    };
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    const unsubscribe = subscribeToRealtimeUpdates(
-      () => {
-        loadData();
-      },
-      () => {
-        loadData();
-      }
-    );
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-      unsubscribe();
-    };
-  }, []);
+    if (!selectedCityId && cities.length > 0) {
+      setSelectedCityId(cities[0].id);
+    }
+  }, [cities, selectedCityId]);
 
   // Cidade selecionada
   const currentCity = useMemo(() => {
@@ -664,7 +610,7 @@ export function TecnicoView() {
                   ? "bg-slate-200 hover:bg-slate-300 text-slate-900 border-slate-400"
                   : "text-slate-200 hover:text-white hover:bg-slate-800 border-slate-700 bg-slate-900"
               }`}
-              onClick={() => loadData(true)}
+              onClick={() => syncNow(true)}
               disabled={syncing}
               title="Atualizar dados do Supabase"
             >
@@ -1651,14 +1597,22 @@ export function TecnicoView() {
             {/* 3.1 MODO: MAPA OPERACIONAL FTTH                           */}
             {/* ========================================================= */}
             {viewMode === "MAP" && (
-              <FtthMapContainer
-                activeAnalysis={activeAnalysis}
-                currentCity={currentCity}
-                sunMode={sunMode}
-                onAnalysisUpdated={(updated) => {
-                  setAnalyses((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
-                }}
-              />
+              <Suspense
+                fallback={
+                  <div className="flex items-center justify-center h-[420px] rounded-xl border border-white/10 bg-slate-900/60 text-xs text-slate-400">
+                    Carregando mapa operacional FTTH...
+                  </div>
+                }
+              >
+                <FtthMapContainer
+                  activeAnalysis={activeAnalysis}
+                  currentCity={currentCity}
+                  sunMode={sunMode}
+                  onAnalysisUpdated={(updated) => {
+                    setAnalyses((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+                  }}
+                />
+              </Suspense>
             )}
 
             {/* ========================================================= */}
@@ -1902,7 +1856,7 @@ export function TecnicoView() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => loadData(true)}
+                onClick={() => syncNow(true)}
                 className="text-xs border-slate-700"
               >
                 Atualizar dados

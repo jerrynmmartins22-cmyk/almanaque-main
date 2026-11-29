@@ -2,6 +2,7 @@
  * TESTES UNITÁRIOS DO MOTOR DE NORMALIZAÇÃO, COMPOSIÇÃO E CORRESPONDÊNCIA DE ENDEREÇOS FTTH
  */
 
+import { describe, expect, it } from "vitest";
 import {
   sanitizeText,
   expandStreetAbbreviations,
@@ -162,7 +163,8 @@ export function runAddressNormalizationTests() {
   return true;
 }
 
-// Executa se chamado diretamente
-if (typeof process !== "undefined" && process.argv && process.argv[1]?.includes("addressNormalization.test")) {
-  runAddressNormalizationTests();
-}
+describe("Motor de Normalização GIS", () => {
+  it("executa todos os cenários de sanitização, abreviação, parser e detecção de prédios", () => {
+    expect(runAddressNormalizationTests()).toBe(true);
+  });
+});

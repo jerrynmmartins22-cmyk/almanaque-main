@@ -39,6 +39,7 @@ export default defineConfig({
           "vendor-supabase": ["@supabase/supabase-js"],
           "vendor-icons": ["lucide-react"],
           "vendor-charts": ["recharts"],
+          "vendor-gis": ["leaflet", "@turf/turf", "supercluster"],
         },
       },
     },

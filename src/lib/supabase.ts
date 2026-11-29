@@ -3,27 +3,40 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 const STORAGE_URL_KEY = "supabase_project_url";
 const STORAGE_ANON_KEY = "supabase_anon_key";
 
-// Credenciais padrão do Supabase para garantir funcionamento imediato
-const DEFAULT_SUPABASE_URL = "https://aumgnjecokpwunwpxwox.supabase.co";
-const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_ixGXGcnacOrbQdQ_TaNizg_WYNnbjBO";
+function isForbiddenSecretKey(key: string): boolean {
+  const normalized = key.trim();
+  return normalized.startsWith("sb_secret_") || normalized.includes("service_role");
+}
+
+function isValidHttpsUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 export function getStoredSupabaseConfig(): { url: string; anonKey: string } {
-  const envUrl = import.meta.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  let envKey = import.meta.env.VITE_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
+  const rawEnvUrl = (import.meta.env.VITE_SUPABASE_URL || "").trim();
+  const envUrl = isValidHttpsUrl(rawEnvUrl) ? rawEnvUrl : "";
 
-  // Chaves que começam com sb_secret_ são chaves de serviço/backend e são proibidas no navegador
-  if (envKey.startsWith("sb_secret_")) {
-    envKey = DEFAULT_SUPABASE_ANON_KEY;
+  let envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
+  // Chaves de serviço/backend são proibidas no navegador
+  if (isForbiddenSecretKey(envKey)) {
+    console.warn("Chave secreta de Supabase ignorada no client-side.");
+    envKey = "";
   }
 
   if (typeof window === "undefined") {
     return { url: envUrl, anonKey: envKey };
   }
 
-  const localUrl = localStorage.getItem(STORAGE_URL_KEY) || "";
-  let localKey = localStorage.getItem(STORAGE_ANON_KEY) || "";
-  // Se houver uma chave secreta antiga salva no localStorage, limpa para usar a nova chave pública
-  if (localKey.startsWith("sb_secret_")) {
+  const rawLocalUrl = (localStorage.getItem(STORAGE_URL_KEY) || "").trim();
+  const localUrl = isValidHttpsUrl(rawLocalUrl) ? rawLocalUrl : "";
+
+  let localKey = (localStorage.getItem(STORAGE_ANON_KEY) || "").trim();
+  if (isForbiddenSecretKey(localKey)) {
     localStorage.removeItem(STORAGE_ANON_KEY);
     localKey = "";
   }
@@ -36,15 +49,25 @@ export function getStoredSupabaseConfig(): { url: string; anonKey: string } {
 
 export function saveStoredSupabaseConfig(url: string, anonKey: string) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(STORAGE_URL_KEY, url.trim());
-  localStorage.setItem(STORAGE_ANON_KEY, anonKey.trim());
+  const trimmedUrl = url.trim();
+  const trimmedKey = anonKey.trim();
+
+  if (!isValidHttpsUrl(trimmedUrl)) {
+    throw new Error("A URL do Supabase deve ser um endereço HTTPS válido.");
+  }
+  if (isForbiddenSecretKey(trimmedKey)) {
+    throw new Error("Chaves secretas (sb_secret_ / service_role) não podem ser salvas no navegador.");
+  }
+
+  localStorage.setItem(STORAGE_URL_KEY, trimmedUrl);
+  localStorage.setItem(STORAGE_ANON_KEY, trimmedKey);
   // Invalidate client instance
   clientInstance = null;
 }
 
 export function isSupabaseConfigured(): boolean {
   const { url, anonKey } = getStoredSupabaseConfig();
-  return Boolean(url && anonKey && url.startsWith("https://"));
+  return Boolean(url && anonKey && isValidHttpsUrl(url));
 }
 
 let clientInstance: SupabaseClient | null = null;

@@ -1,3 +1,4 @@
+import { get, set } from "idb-keyval";
 import type { ClientData, Analysis } from "@/types/olt";
 import type {
   CachedCoordinate,
@@ -16,6 +17,50 @@ import {
 } from "./addressNormalizationService";
 
 const CACHE_KEY = "almanaque_geocache_v2";
+let memoryGeoCache: Record<string, CachedCoordinate> | null = null;
+let geoCacheHydrated = false;
+let geoCacheFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function hydrateGeoCache(): Promise<Record<string, CachedCoordinate>> {
+  if (geoCacheHydrated && memoryGeoCache) return memoryGeoCache;
+  if (typeof window === "undefined") return {};
+
+  try {
+    const fromIdb = await get<Record<string, CachedCoordinate>>(CACHE_KEY);
+    if (fromIdb && typeof fromIdb === "object") {
+      memoryGeoCache = fromIdb;
+      geoCacheHydrated = true;
+      return memoryGeoCache;
+    }
+
+    const legacyRaw = localStorage.getItem(CACHE_KEY);
+    const legacy = legacyRaw ? (JSON.parse(legacyRaw) as Record<string, CachedCoordinate>) : {};
+    memoryGeoCache = legacy;
+    geoCacheHydrated = true;
+    if (legacyRaw) {
+      await set(CACHE_KEY, legacy);
+      localStorage.removeItem(CACHE_KEY);
+    }
+    return memoryGeoCache;
+  } catch (err) {
+    console.warn("Erro ao hidratar cache de geocodificação:", err);
+    memoryGeoCache = memoryGeoCache || {};
+    geoCacheHydrated = true;
+    return memoryGeoCache;
+  }
+}
+
+function scheduleGeoCacheFlush() {
+  if (typeof window === "undefined") return;
+  if (geoCacheFlushTimer) clearTimeout(geoCacheFlushTimer);
+  geoCacheFlushTimer = setTimeout(() => {
+    if (memoryGeoCache) {
+      void set(CACHE_KEY, memoryGeoCache).catch((err) => {
+        console.warn("Erro ao persistir geocache no IndexedDB:", err);
+      });
+    }
+  }, 500);
+}
 
 /**
  * Normaliza strings para chave de busca consistente no cache
@@ -34,13 +79,16 @@ export function normalizeGeoKey(city?: string, neighborhood?: string, street?: s
 }
 
 /**
- * Lê o cache de geolocalização do localStorage
+ * Lê o cache de geolocalização (em memória, sincronizado com IndexedDB)
  */
 export function getGeoCache(): Record<string, CachedCoordinate> {
+  if (memoryGeoCache) return memoryGeoCache;
   if (typeof window === "undefined") return {};
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? JSON.parse(raw) : {};
+    memoryGeoCache = raw ? JSON.parse(raw) : {};
+    void hydrateGeoCache();
+    return memoryGeoCache!;
   } catch (err) {
     console.warn("Erro ao ler cache de geocodificação:", err);
     return {};
@@ -48,17 +96,14 @@ export function getGeoCache(): Record<string, CachedCoordinate> {
 }
 
 /**
- * Salva uma coordenada no cache persistente
+ * Salva uma coordenada no cache persistente (IndexedDB com debounce)
  */
 export function saveToGeoCache(key: string, coord: CachedCoordinate): void {
   if (typeof window === "undefined") return;
-  try {
-    const cache = getGeoCache();
-    cache[key] = coord;
-    localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
-  } catch (err) {
-    console.warn("Erro ao salvar coordenada no cache:", err);
-  }
+  const cache = getGeoCache();
+  cache[key] = coord;
+  memoryGeoCache = cache;
+  scheduleGeoCacheFlush();
 }
 
 /**
@@ -74,7 +119,7 @@ export async function geocodeAddress(
   if (!street || street.trim().length < 3) return null;
 
   const primaryKey = normalizeGeoKey(city, neighborhood, street, number);
-  const cache = getGeoCache();
+  const cache = await hydrateGeoCache();
 
   // 1. Verifica cache local
   if (cache[primaryKey]) {

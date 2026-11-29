@@ -1,6 +1,11 @@
-import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import { getSupabase } from "@/lib/supabase";
 import type { Analysis, City } from "@/types/olt";
-import { loadAnalyses, saveAnalyses, loadHierarchy, saveHierarchy } from "@/utils/storage";
+import {
+  loadAnalysesAsync,
+  saveAnalysesAsync,
+  loadHierarchyAsync,
+  saveHierarchyAsync,
+} from "@/utils/storage";
 
 export interface DataServiceState {
   isConfigured: boolean;
@@ -11,7 +16,7 @@ export interface DataServiceState {
 export async function fetchHierarchyFromDb(): Promise<City[]> {
   const supabase = getSupabase();
   if (!supabase) {
-    return loadHierarchy();
+    return loadHierarchyAsync();
   }
 
   try {
@@ -22,24 +27,24 @@ export async function fetchHierarchyFromDb(): Promise<City[]> {
       .single();
 
     if (error) {
-      console.warn("Erro ao buscar hierarquia no Supabase, usando local:", error.message);
-      return loadHierarchy();
+      console.warn("Erro ao buscar hierarquia no Supabase, usando cache offline:", error.message);
+      return loadHierarchyAsync();
     }
 
     if (data && Array.isArray(data.data)) {
-      saveHierarchy(data.data as City[]);
+      await saveHierarchyAsync(data.data as City[]);
       return data.data as City[];
     }
-    return loadHierarchy();
+    return loadHierarchyAsync();
   } catch (err) {
     console.error("Falha ao comunicar com Supabase:", err);
-    return loadHierarchy();
+    return loadHierarchyAsync();
   }
 }
 
 export async function saveHierarchyToDb(cities: City[]): Promise<boolean> {
-  // Always save local cache first
-  saveHierarchy(cities);
+  // Always save local IndexedDB cache first
+  await saveHierarchyAsync(cities);
 
   const supabase = getSupabase();
   if (!supabase) return true;
@@ -65,7 +70,7 @@ export async function saveHierarchyToDb(cities: City[]): Promise<boolean> {
 export async function fetchAnalysesFromDb(): Promise<Analysis[]> {
   const supabase = getSupabase();
   if (!supabase) {
-    return loadAnalyses();
+    return loadAnalysesAsync();
   }
 
   try {
@@ -75,8 +80,8 @@ export async function fetchAnalysesFromDb(): Promise<Analysis[]> {
       .order("updated_at", { ascending: false });
 
     if (error) {
-      console.warn("Erro ao buscar análises no Supabase, usando local:", error.message);
-      return loadAnalyses();
+      console.warn("Erro ao buscar análises no Supabase, usando cache offline:", error.message);
+      return loadAnalysesAsync();
     }
 
     if (data) {
@@ -93,24 +98,24 @@ export async function fetchAnalysesFromDb(): Promise<Analysis[]> {
         telemetryUploadedAt: row.telemetry_uploaded_at,
         createdAt: row.created_at,
       }));
-      saveAnalyses(mapped);
+      await saveAnalysesAsync(mapped);
       return mapped;
     }
-    return loadAnalyses();
+    return loadAnalysesAsync();
   } catch (err) {
     console.error("Falha ao buscar análises no Supabase:", err);
-    return loadAnalyses();
+    return loadAnalysesAsync();
   }
 }
 
 export async function saveAnalysisToDb(analysis: Analysis): Promise<boolean> {
-  // Update local
-  const current = loadAnalyses();
+  // Update local IndexedDB cache
+  const current = await loadAnalysesAsync();
   const exists = current.some((a) => a.id === analysis.id);
   const updatedList = exists
     ? current.map((a) => (a.id === analysis.id ? analysis : a))
     : [analysis, ...current];
-  saveAnalyses(updatedList);
+  await saveAnalysesAsync(updatedList);
 
   const supabase = getSupabase();
   if (!supabase) return true;
@@ -142,7 +147,7 @@ export async function saveAnalysisToDb(analysis: Analysis): Promise<boolean> {
 }
 
 export async function saveAllAnalysesToDb(analyses: Analysis[]): Promise<boolean> {
-  saveAnalyses(analyses);
+  await saveAnalysesAsync(analyses);
 
   const supabase = getSupabase();
   if (!supabase) return true;
@@ -179,8 +184,8 @@ export async function saveAllAnalysesToDb(analyses: Analysis[]): Promise<boolean
 }
 
 export async function deleteAnalysisFromDb(id: string): Promise<boolean> {
-  const current = loadAnalyses();
-  saveAnalyses(current.filter((a) => a.id !== id));
+  const current = await loadAnalysesAsync();
+  await saveAnalysesAsync(current.filter((a) => a.id !== id));
 
   const supabase = getSupabase();
   if (!supabase) return true;
