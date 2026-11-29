@@ -778,12 +778,17 @@ function CallCenterView() {
 
       <main className="mx-auto max-w-[1400px] px-4 md:px-6 py-4 md:py-6">
         {!active ? (
-          <CityDashboard
-            cities={cities}
-            analyses={analyses}
-            onSelectPort={handleSelectPort}
-            onUpdateCities={handleUpdateCities}
-          />
+          <div className="space-y-6">
+            <CityDashboard
+              cities={cities}
+              analyses={analyses}
+              onSelectPort={handleSelectPort}
+              onUpdateCities={handleUpdateCities}
+            />
+            <section className="rounded-2xl border border-cyan-500/20 bg-cyan-950/10 p-4 sm:p-6">
+              <WorkGroupPanel analyses={analyses} />
+            </section>
+          </div>
         ) : (() => {
           const offlineRate = stats && stats.total > 0 ? (stats.offline / stats.total) * 100 : 0;
           const isMassiveOutage = !!stats && stats.total >= 4 && (offlineRate >= 25 || stats.offline >= 10);
