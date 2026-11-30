@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   Plus, Trash2, Database, Network, Activity, BarChart3, ListFilter, MapPin,
   ShieldCheck, ArrowLeft, Settings2, Copy, UserX, Smartphone, CloudUpload,
@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Toaster, toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { HierarchyManager } from "@/components/noc/HierarchyManager";
-import { CityDashboard } from "@/components/noc/CityDashboard";
+import { CityDashboard, type Drill } from "@/components/noc/CityDashboard";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DataUploader } from "@/components/noc/DataUploader";
 import { FiltersBar, type StatusFilter, type SignalFilter, type SortKey } from "@/components/noc/FiltersBar";
@@ -42,14 +42,29 @@ import {
 import { mergeData, classifySignal } from "@/utils/data-merger";
 import { analyzePonHealth } from "@/utils/pon-analyzer";
 
-export const Route = createFileRoute("/callcenter")({ component: CallCenterView });
+type CallcenterSearch = {
+  city?: string;
+  olt?: string;
+  port?: string;
+};
+
+export const Route = createFileRoute("/callcenter")({
+  // A hierarquia Cidade → OLT → PON e a PON aberta vivem na URL.
+  // Assim o botão "Voltar" do navegador/celular percorre os mesmos níveis da tela.
+  validateSearch: (search: Record<string, unknown>): CallcenterSearch => ({
+    city: typeof search.city === "string" && search.city ? search.city : undefined,
+    olt: typeof search.olt === "string" && search.olt ? search.olt : undefined,
+    port: typeof search.port === "string" && search.port ? search.port : undefined,
+  }),
+  component: CallCenterView,
+});
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 function CallCenterView() {
   const { cities, analyses, setCities, setAnalyses, syncNow } = useNocData();
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [activePortId, setActivePortId] = useState<string | undefined>();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [forceSyncing, setForceSyncing] = useState(false);
 
   // Segurança com PIN de Acesso ao NOC (hash SHA-256)
@@ -209,10 +224,51 @@ function CallCenterView() {
     }
   };
 
-  const active = analyses.find((a) => a.id === activeId) ?? null;
+  const active = useMemo(() => {
+    if (!search.port) return null;
+    return analyses.find((a) => a.portId === search.port || a.id === search.port) ?? null;
+  }, [analyses, search.port]);
+
+  const drill = useMemo<Drill>(() => {
+    if (search.city && search.olt) return { level: "pons", cityId: search.city, oltId: search.olt };
+    if (search.city) return { level: "olts", cityId: search.city };
+    return { level: "cities" };
+  }, [search.city, search.olt]);
+
+  const handleDrillChange = useCallback(
+    (next: Drill) => {
+      if (next.level === "cities") {
+        void navigate({ to: "/callcenter", search: {} });
+      } else if (next.level === "olts") {
+        void navigate({ to: "/callcenter", search: { city: next.cityId } });
+      } else {
+        void navigate({ to: "/callcenter", search: { city: next.cityId, olt: next.oltId } });
+      }
+    },
+    [navigate],
+  );
+
+  const goToCities = useCallback(() => {
+    void navigate({ to: "/callcenter", search: {} });
+  }, [navigate]);
+
+  const openAnalysis = useCallback(
+    (analysis: Analysis) => {
+      void navigate({
+        to: "/callcenter",
+        search: {
+          city: analysis.cityId,
+          olt: analysis.oltId,
+          port: analysis.portId ?? analysis.id,
+        },
+      });
+    },
+    [navigate],
+  );
 
   const updateActive = (updater: (a: Analysis) => Analysis) => {
-    if (!activeId) return;
+    if (!active) return;
+    const activeId = active.id;
     setAnalyses((prev) => {
       const next = prev.map((a) => (a.id === activeId ? updater(a) : a));
       const targetA = next.find((a) => a.id === activeId);
@@ -400,39 +456,39 @@ function CallCenterView() {
   };
 
   const handleSelectPort = (port: Port, context: { city: City; pop: Pop; olt: Olt; board: Board }) => {
-    setActivePortId(port.id);
-
     // Check if analysis already exists for this port
     const existing = analyses.find(a => a.portId === port.id);
-    if (existing) {
-      setActiveId(existing.id);
-      return;
-    }
 
     // Create new analysis for this port
-    const a: Analysis = {
-      id: uid(),
-      name: `${context.city.name} - ${context.pop.name} - PON ${port.portNumber}`,
-      oltName: context.olt.name,
-      slot: context.board.slot,
-      pon: port.portNumber,
-      createdAt: new Date().toISOString(),
-      clients: [],
-      cityId: context.city.id,
-      popId: context.pop.id,
-      oltId: context.olt.id,
-      boardId: context.board.id,
-      portId: port.id,
-    };
-    setAnalyses(prev => [a, ...prev]);
-    saveAnalysisToDb(a);
-    setActiveId(a.id);
+    if (!existing) {
+      const a: Analysis = {
+        id: uid(),
+        name: `${context.city.name} - ${context.pop.name} - PON ${port.portNumber}`,
+        oltName: context.olt.name,
+        slot: context.board.slot,
+        pon: port.portNumber,
+        createdAt: new Date().toISOString(),
+        clients: [],
+        cityId: context.city.id,
+        popId: context.pop.id,
+        oltId: context.olt.id,
+        boardId: context.board.id,
+        portId: port.id,
+      };
+      setAnalyses(prev => [a, ...prev]);
+      saveAnalysisToDb(a);
+    }
+
+    void navigate({
+      to: "/callcenter",
+      search: { city: context.city.id, olt: context.olt.id, port: port.id },
+    });
   };
 
   const remove = (id: string) => {
     setAnalyses((prev) => prev.filter((a) => a.id !== id));
     deleteAnalysisFromDb(id);
-    if (activeId === id) setActiveId(null);
+    if (active?.id === id) goToCities();
   };
 
   const ppoeDuplicates = useMemo<ClientData[]>(() => {
@@ -805,6 +861,8 @@ function CallCenterView() {
               analyses={analyses}
               onSelectPort={handleSelectPort}
               onUpdateCities={handleUpdateCities}
+              drill={drill}
+              onDrillChange={handleDrillChange}
             />
             <section className="rounded-2xl border border-cyan-500/20 bg-cyan-950/10 p-4 sm:p-6">
               <WorkGroupPanel analyses={analyses} />
@@ -839,7 +897,7 @@ function CallCenterView() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => { setActiveId(null); setActivePortId(undefined); }}
+                  onClick={goToCities}
                   className="h-8 gap-1 text-xs px-2 self-start"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" /> <span>Voltar às Cidades</span>
@@ -852,7 +910,7 @@ function CallCenterView() {
                       variant={a.id === active.id ? "default" : "outline"}
                       size="sm"
                       className="h-7 text-[10px] shrink-0 max-w-[190px] truncate"
-                      onClick={() => { setActiveId(a.id); setActivePortId(a.portId); }}
+                      onClick={() => openAnalysis(a)}
                     >
                       {a.name}
                     </Button>
@@ -1124,8 +1182,7 @@ function CallCenterView() {
         onSelectResult={(_cityId, _oltId, portId, matchedStreet) => {
           const found = analyses.find((a) => a.portId === portId || a.id === portId);
           if (found) {
-            setActiveId(found.id);
-            setActivePortId(found.portId);
+            openAnalysis(found);
             if (matchedStreet) setStreet(matchedStreet);
           } else {
             toast.info("Nenhuma análise carregada para esta porta PON ainda.");

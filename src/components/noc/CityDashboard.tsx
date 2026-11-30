@@ -1,4 +1,4 @@
-  import React, { useMemo, useState } from "react";
+  import React, { useCallback, useEffect, useMemo, useState } from "react";
   import { toast } from "sonner";
  import { Card } from "@/components/ui/card";
  import { Badge } from "@/components/ui/badge";
@@ -49,9 +49,13 @@ import {
     analyses: Analysis[];
     onSelectPort: (port: Port, context: { city: City; pop: Pop; olt: Olt; board: Board }) => void;
     onUpdateCities?: (cities: City[]) => void;
+    /** Nível atual da navegação. Quando informado, a URL passa a controlar o drill. */
+    drill?: Drill;
+    /** Chamado em cada mudança de nível para sincronizar a URL/histórico. */
+    onDrillChange?: (drill: Drill) => void;
   }
  
- type Drill =
+ export type Drill =
    | { level: "cities" }
    | { level: "olts"; cityId: string }
    | { level: "pons"; cityId: string; oltId: string };
@@ -87,8 +91,13 @@ const shouldReplaceCityClient = (current: ClientData, next: ClientData) => {
   return false;
 };
  
-  export function CityDashboard({ cities, analyses, onSelectPort, onUpdateCities }: Props) {
-     const [drill, setDrill] = useState<Drill>({ level: "cities" });
+  export function CityDashboard({ cities, analyses, onSelectPort, onUpdateCities, drill: drillProp, onDrillChange }: Props) {
+     const [internalDrill, setInternalDrill] = useState<Drill>({ level: "cities" });
+     const drill = drillProp ?? internalDrill;
+     const setDrill = useCallback((next: Drill) => {
+       setInternalDrill(next);
+       onDrillChange?.(next);
+     }, [onDrillChange]);
      const [newItemName, setNewItemName] = useState("");
      const [editingItem, setEditingItem] = useState<{ type: 'city' | 'olt' | 'board' | 'port', id: string, name: string, cityId?: string, oltId?: string, boardId?: string } | null>(null);
      const [deletingItem, setDeletingItem] = useState<{ type: 'city' | 'olt' | 'board' | 'port', id: string, name: string, cityId?: string, oltId?: string, boardId?: string } | null>(null);
@@ -170,6 +179,21 @@ const shouldReplaceCityClient = (current: ClientData, next: ClientData) => {
         c.clientName?.toLowerCase().includes(q)
       );
     }, [allCityClients, citySearchQuery]);
+
+    // Mantém o drill sincronizado quando a URL aponta para uma cidade/OLT removida.
+    // Enquanto a hierarquia ainda não carregou (cities vazio), não mexe na URL.
+    useEffect(() => {
+      if (drill.level === "cities" || cities.length === 0) return;
+      const city = cities.find((c) => c.id === drill.cityId);
+      if (!city) {
+        setDrill({ level: "cities" });
+        return;
+      }
+      if (drill.level === "pons") {
+        const oltExists = city.pops.some((pop) => pop.olts.some((olt) => olt.id === drill.oltId));
+        if (!oltExists) setDrill({ level: "olts", cityId: city.id });
+      }
+    }, [cities, drill, setDrill]);
 
       const handleAddCity = () => {
        if (!newItemName.trim() || !onUpdateCities) return;
@@ -466,7 +490,7 @@ const shouldReplaceCityClient = (current: ClientData, next: ClientData) => {
     } else if (drill.level === "olts") {
       const cityId = drill.cityId;
       const city = cities.find(c => c.id === cityId);
-      if (!city) { setDrill({ level: "cities" }); return null; }
+      if (!city) return null;
       const allOlts = city.pops.flatMap(pop => pop.olts.map(olt => ({ pop, olt })));
       content = (
         <div className="space-y-6 animate-in fade-in duration-500">
@@ -606,7 +630,7 @@ const shouldReplaceCityClient = (current: ClientData, next: ClientData) => {
       const oltId = drill.oltId;
       const city = cities.find(c => c.id === cityId);
       const popOlt = city?.pops.flatMap(pop => pop.olts.map(olt => ({ pop, olt }))).find(x => x.olt.id === oltId);
-      if (!city || !popOlt) { setDrill({ level: "cities" }); return null; }
+      if (!city || !popOlt) return null;
       const { pop, olt } = popOlt;
       const sortedBoards = [...olt.boards].sort((a, b) => a.slot - b.slot);
       content = (
