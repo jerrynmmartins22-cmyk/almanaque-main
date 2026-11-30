@@ -174,13 +174,6 @@ function CallCenterView() {
     e.target.value = "";
   };
 
-  useEffect(() => {
-    if (!activeId && analyses.length > 0) {
-      setActiveId(analyses[0].id);
-      setActivePortId(analyses[0].portId);
-    }
-  }, [activeId, analyses]);
-
   // Atalho Ctrl+K / Cmd+K para Busca Global Cross-PON
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -305,11 +298,39 @@ function CallCenterView() {
   };
 
   const recompute = (id: string, partial: { tops?: TopsappRecord[]; unm?: Unm2000Record[]; tel?: TelemetryRecord[] }) => {
-    const a = analyses.find((x) => x.id === id);
-    if (!a) return;
-    const tops = partial.tops ?? topsRaw[id] ?? [];
-    const unm = partial.unm ?? unmRaw[id] ?? [];
-    const tel = partial.tel ?? telRaw[id] ?? a.clients.flatMap((c) => c.telemetryHistory.slice(-1));
+     const a = analyses.find((x) => x.id === id);
+     if (!a) return;
+     const hasTops = partial.tops !== undefined || (topsRaw[id]?.length ?? 0) > 0;
+     const hasUnm = partial.unm !== undefined || (unmRaw[id]?.length ?? 0) > 0;
+     const tops = partial.tops ?? topsRaw[id] ?? [];
+     const unm = partial.unm ?? unmRaw[id] ?? [];
+     const tel = partial.tel ?? telRaw[id] ?? a.clients.flatMap((c) => c.telemetryHistory.slice(-1));
+
+     // Uma atualização isolada de telemetria não pode reconstruir a PON com fontes vazias.
+     // Nesse caso, preservamos TOPSAPP/UNM2000 e aplicamos apenas os novos valores ópticos.
+     if (partial.tel && !hasTops && !hasUnm && a.clients.length > 0) {
+       const telemetryByOnu = new Map(tel.map((record) => [record.onuNumber, record]));
+       const clients = a.clients.map((client) => {
+         const record = telemetryByOnu.get(client.onuNumber);
+         if (!record) return client;
+         return {
+           ...client,
+           oltReceivePower: record.oltReceivePower,
+           temperature: record.temperature,
+           voltage: record.voltage,
+           biasCurrent: record.biasCurrent,
+           onuTxPower: record.onuTxPower,
+           onuRxPower: record.onuRxPower,
+           distance: record.distance ?? client.distance,
+           telemetryHistory: [...client.telemetryHistory.slice(-20), record],
+         };
+       });
+       const analyzed = analyzePonHealth(clients).clients;
+       const updatedAnalysis = { ...a, clients: analyzed, telemetryUploadedAt: new Date().toISOString() };
+       setAnalyses((prev) => prev.map((x) => x.id === id ? updatedAnalysis : x));
+       void saveAnalysisToDb(updatedAnalysis);
+       return;
+     }
     const merged = mergeData({
       topsapp: tops,
       unm,
