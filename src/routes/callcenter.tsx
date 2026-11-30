@@ -32,7 +32,7 @@ import {
   deleteAnalysisFromDb,
 } from "@/services/dataService";
 import { useNocData } from "@/hooks/useNocData";
-import { isSupabaseConfigured } from "@/lib/supabase";
+import { getSupabaseConfigProblem, isSupabaseConfigured } from "@/lib/supabase";
 import {
   isNocSessionAuthenticated,
   saveNocPin,
@@ -65,6 +65,7 @@ function CallCenterView() {
   const { cities, analyses, setCities, setAnalyses, syncNow } = useNocData();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const cloudProblem = getSupabaseConfigProblem();
   const [forceSyncing, setForceSyncing] = useState(false);
 
   // Segurança com PIN de Acesso ao NOC (hash SHA-256)

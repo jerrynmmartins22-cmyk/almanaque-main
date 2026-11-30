@@ -70,6 +70,42 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(url && anonKey && isValidHttpsUrl(url));
 }
 
+export type SupabaseConfigProblem = "missing" | "invalid-url" | "secret-key";
+
+/**
+ * Explica por que a nuvem não está configurada, para a interface avisar o usuário
+ * em vez de cair silenciosamente no modo local.
+ */
+export function getSupabaseConfigProblem(): SupabaseConfigProblem | null {
+  const { url, anonKey } = getStoredSupabaseConfig();
+  if (url && anonKey && isValidHttpsUrl(url)) return null;
+
+  const rawEnvKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
+  const rawLocalKey =
+    typeof window !== "undefined"
+      ? (localStorage.getItem(STORAGE_ANON_KEY) || "").trim()
+      : "";
+
+  if (isForbiddenSecretKey(rawEnvKey) || isForbiddenSecretKey(rawLocalKey)) {
+    return "secret-key";
+  }
+
+  const rawEnvUrl = (import.meta.env.VITE_SUPABASE_URL || "").trim();
+  const rawLocalUrl =
+    typeof window !== "undefined"
+      ? (localStorage.getItem(STORAGE_URL_KEY) || "").trim()
+      : "";
+
+  if (
+    (rawEnvUrl && !isValidHttpsUrl(rawEnvUrl)) ||
+    (rawLocalUrl && !isValidHttpsUrl(rawLocalUrl))
+  ) {
+    return "invalid-url";
+  }
+
+  return "missing";
+}
+
 let clientInstance: SupabaseClient | null = null;
 
 export function getSupabase(): SupabaseClient | null {
