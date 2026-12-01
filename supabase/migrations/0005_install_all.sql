@@ -183,7 +183,7 @@ create policy "Leitura publica da hierarquia" on public.hierarchy
 
 drop policy if exists "Leitura das analises" on public.analyses;
 drop policy if exists "Leitura publica das analises" on public.analyses;
-create policy "Leitura publica das analises" on public.analises
+create policy "Leitura publica das analises" on public.analyses
   for select using (true);
 
 -- ---------------------------------------------------------------------------
