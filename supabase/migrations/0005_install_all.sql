@@ -23,19 +23,19 @@
 -- ---------------------------------------------------------------------------
 do $$
 declare
-  faltando text[] := '{}';
+  faltando text := '';
 begin
   if to_regclass('public.hierarchy') is null then
-    faltando := faltando || 'public.hierarchy';
+    faltando := faltando || ' public.hierarchy';
   end if;
   if to_regclass('public.analyses') is null then
-    faltando := faltando || 'public.analyses';
+    faltando := faltando || ' public.analyses';
   end if;
 
-  if array_length(faltando, 1) > 0 then
+  if faltando <> '' then
     raise exception
-      'Instalacao interrompida: tabela(s) ausente(s) apos o schema base: %.',
-      array_to_string(faltando, ', ');
+      'Instalacao interrompida: tabela(s) ausente(s) apos o schema base:%',
+      faltando;
   end if;
 end $$;
 
