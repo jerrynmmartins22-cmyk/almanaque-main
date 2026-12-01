@@ -38,7 +38,6 @@ export default defineConfig({
           "vendor-router": ["@tanstack/react-router"],
           "vendor-supabase": ["@supabase/supabase-js"],
           "vendor-icons": ["lucide-react"],
-          "vendor-charts": ["recharts"],
           "vendor-gis": ["leaflet", "@turf/turf"],
         },
       },
