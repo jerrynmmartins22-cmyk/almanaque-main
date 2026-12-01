@@ -3,9 +3,29 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 const STORAGE_URL_KEY = "supabase_project_url";
 const STORAGE_ANON_KEY = "supabase_anon_key";
 
+const PUBLISHABLE_KEY_VARS = [
+  "VITE_SUPABASE_ANON_KEY",
+  "VITE_SUPABASE_PUBLISHABLE_KEY",
+  "VITE_SUPABASE_KEY",
+] as const;
+
 function isForbiddenSecretKey(key: string): boolean {
-  const normalized = key.trim();
-  return normalized.startsWith("sb_secret_") || normalized.includes("service_role");
+  const normalized = key.trim().toLowerCase();
+  // sb_secret_ e o prefixo novo da chave secreta; cobre tambem truncamento parcial.
+  return (
+    normalized.startsWith("sb_secret_") ||
+    normalized.includes("service_role") ||
+    normalized.includes("secret")
+  );
+}
+
+/** Chave publica do Supabase, aceitando o nome novo e o legado. */
+function readPublishableKeyFromEnv(): string {
+  for (const name of PUBLISHABLE_KEY_VARS) {
+    const value = (import.meta.env[name] || "").trim();
+    if (value) return value;
+  }
+  return "";
 }
 
 function isValidHttpsUrl(url: string): boolean {
@@ -21,8 +41,9 @@ export function getStoredSupabaseConfig(): { url: string; anonKey: string } {
   const rawEnvUrl = (import.meta.env.VITE_SUPABASE_URL || "").trim();
   const envUrl = isValidHttpsUrl(rawEnvUrl) ? rawEnvUrl : "";
 
-  let envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
-  // Chaves de serviço/backend são proibidas no navegador
+  let envKey = readPublishableKeyFromEnv();
+  // Chaves de serviço/backend são proibidas no navegador. Sem chave pública,
+  // o app segue apenas com o cache local — nunca cai em modo "coneccao parcial".
   if (isForbiddenSecretKey(envKey)) {
     console.warn("Chave secreta de Supabase ignorada no client-side.");
     envKey = "";
@@ -82,7 +103,7 @@ export function getSupabaseConfigProblem(): SupabaseConfigProblem | null {
   const { url, anonKey } = getStoredSupabaseConfig();
   if (url && anonKey && isValidHttpsUrl(url)) return null;
 
-  const rawEnvKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
+  const rawEnvKey = readPublishableKeyFromEnv();
   const rawLocalKey =
     typeof window !== "undefined" ? (localStorage.getItem(STORAGE_ANON_KEY) || "").trim() : "";
 
