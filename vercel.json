@@ -1,22 +1,36 @@
 {
-  "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/" }],
+  "rewrites": [
+    {
+      "source": "/((?!assets/).*)",
+      "destination": "/"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
         {
-          "name": "Content-Security-Policy",
+          "key": "Content-Security-Policy",
           "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https://mt1.google.com https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://router.project-osrm.org https://nominatim.openstreetmap.org https://maps.googleapis.com; font-src 'self' data:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests"
         },
-        { "name": "X-Content-Type-Options", "value": "nosniff" },
-        { "name": "X-Frame-Options", "value": "DENY" },
-        { "name": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         {
-          "name": "Permissions-Policy",
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
           "value": "accelerometer=(), camera=(self), geolocation=(self), microphone=(), payment=(), usb=()"
         },
         {
-          "name": "Strict-Transport-Security",
+          "key": "Strict-Transport-Security",
           "value": "max-age=63072000; includeSubDomains; preload"
         }
       ]
@@ -25,14 +39,19 @@
       "source": "/sw.js",
       "headers": [
         {
-          "name": "Cache-Control",
+          "key": "Cache-Control",
           "value": "no-cache, no-store, must-revalidate"
         }
       ]
     },
     {
       "source": "/assets/(.*)",
-      "headers": [{ "name": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ]
 }
