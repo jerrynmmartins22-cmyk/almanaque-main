@@ -4,7 +4,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Upload, ClipboardPaste, Activity, Terminal, Sparkles } from "lucide-react";
-import { readFileSmart, parseTopsappFile, parseUnm2000Data, parseTelemetryData } from "@/utils/parsers";
+import {
+  readFileSmart,
+  parseTopsappFile,
+  parseUnm2000Data,
+  parseTelemetryData,
+} from "@/utils/parsers";
 import { parseOltCliOutput } from "@/utils/olt-cli-parser";
 import type { TopsappRecord, Unm2000Record, TelemetryRecord } from "@/types/olt";
 import { toast } from "sonner";
@@ -35,7 +40,10 @@ export function DataUploader({ onTopsapp, onUnm, onTelemetry }: Props) {
 
   const handleUnm = () => {
     const recs = parseUnm2000Data(unmText);
-    if (!recs.length) { toast.error("Nenhum registro UNM2000 reconhecido."); return; }
+    if (!recs.length) {
+      toast.error("Nenhum registro UNM2000 reconhecido.");
+      return;
+    }
     onUnm(recs);
     setUnmText("");
     toast.success(`UNM2000: ${recs.length} ONUs processadas.`);
@@ -43,7 +51,10 @@ export function DataUploader({ onTopsapp, onUnm, onTelemetry }: Props) {
 
   const handleTel = () => {
     const recs = parseTelemetryData(telText);
-    if (!recs.length) { toast.error("Nenhum registro de telemetria reconhecido."); return; }
+    if (!recs.length) {
+      toast.error("Nenhum registro de telemetria reconhecido.");
+      return;
+    }
     onTelemetry(recs);
     setTelText("");
     toast.success(`Telemetria: ${recs.length} ONUs atualizadas.`);
@@ -91,7 +102,12 @@ export function DataUploader({ onTopsapp, onUnm, onTelemetry }: Props) {
           placeholder="Cole a tabela de ONUs do UNM2000 aqui..."
           className="min-h-[90px] font-mono text-xs"
         />
-        <Button onClick={handleUnm} className="w-full" variant="secondary" disabled={!unmText.trim()}>
+        <Button
+          onClick={handleUnm}
+          className="w-full"
+          variant="secondary"
+          disabled={!unmText.trim()}
+        >
           Processar UNM2000
         </Button>
       </Card>
@@ -107,7 +123,12 @@ export function DataUploader({ onTopsapp, onUnm, onTelemetry }: Props) {
           placeholder="Cole a telemetria (9 colunas) aqui..."
           className="min-h-[90px] font-mono text-xs"
         />
-        <Button onClick={handleTel} className="w-full" variant="secondary" disabled={!telText.trim()}>
+        <Button
+          onClick={handleTel}
+          className="w-full"
+          variant="secondary"
+          disabled={!telText.trim()}
+        >
           Atualizar telemetria
         </Button>
       </Card>
@@ -118,7 +139,10 @@ export function DataUploader({ onTopsapp, onUnm, onTelemetry }: Props) {
           <div className="flex items-center gap-2 text-sm font-bold text-white">
             <Terminal className="h-4 w-4 text-emerald-400" /> Colar CLI de OLT
           </div>
-          <Badge variant="outline" className="text-[9px] px-1 py-0 border-emerald-500/40 text-emerald-400 font-mono">
+          <Badge
+            variant="outline"
+            className="text-[9px] px-1 py-0 border-emerald-500/40 text-emerald-400 font-mono"
+          >
             HUAWEI / FIBERHOME / ZTE
           </Badge>
         </div>
@@ -128,9 +152,9 @@ export function DataUploader({ onTopsapp, onUnm, onTelemetry }: Props) {
           placeholder="Cole direto do Putty/SSH: display ont optical-info, show pon power..."
           className="min-h-[90px] font-mono text-xs bg-slate-950 border-slate-700 text-slate-100 placeholder:text-slate-500"
         />
-        <Button 
-          onClick={handleCli} 
-          className="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold" 
+        <Button
+          onClick={handleCli}
+          className="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold"
           disabled={!cliText.trim()}
         >
           Importar do Terminal CLI

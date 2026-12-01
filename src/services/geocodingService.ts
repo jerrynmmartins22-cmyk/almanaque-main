@@ -65,7 +65,12 @@ function scheduleGeoCacheFlush() {
 /**
  * Normaliza strings para chave de busca consistente no cache
  */
-export function normalizeGeoKey(city?: string, neighborhood?: string, street?: string, number?: string): string {
+export function normalizeGeoKey(
+  city?: string,
+  neighborhood?: string,
+  street?: string,
+  number?: string,
+): string {
   const norm = (str?: string) =>
     (str || "")
       .trim()
@@ -114,7 +119,7 @@ export async function geocodeAddress(
   street: string,
   number?: string,
   neighborhood?: string,
-  city?: string
+  city?: string,
 ): Promise<CachedCoordinate | null> {
   if (!street || street.trim().length < 3) return null;
 
@@ -145,7 +150,7 @@ export async function geocodeAddress(
     for (const query of variants.slice(0, 2)) {
       try {
         const resp = await fetch(
-          `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&key=${googleKey}`
+          `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&key=${googleKey}`,
         );
         const data = await resp.json();
         if (data.status === "OK" && data.results && data.results.length > 0) {
@@ -154,14 +159,15 @@ export async function geocodeAddress(
             street,
             firstResult.formatted_address,
             cleanNeigh,
-            firstResult.formatted_address
+            firstResult.formatted_address,
           );
 
           if (matchCheck.isMatch) {
             const loc = firstResult.geometry.location;
-            const isStreetOnly = !cleanNum || firstResult.geometry.location_type === "GEOMETRIC_CENTER";
+            const isStreetOnly =
+              !cleanNum || firstResult.geometry.location_type === "GEOMETRIC_CENTER";
             const numVal = parseInt(cleanNum, 10) || 1;
-            const jitter = isStreetOnly ? (numVal % 20 - 10) * 0.00008 : 0;
+            const jitter = isStreetOnly ? ((numVal % 20) - 10) * 0.00008 : 0;
 
             const result: CachedCoordinate = {
               lat: loc.lat + jitter,
@@ -192,7 +198,7 @@ export async function geocodeAddress(
           headers: {
             "Accept-Language": "pt-BR,pt;q=0.9",
           },
-        }
+        },
       );
       const items = await resp.json();
 
@@ -207,7 +213,7 @@ export async function geocodeAddress(
             const isExact = !isBroadStreetVariant && cleanNum.length > 0;
             const numVal = parseInt(cleanNum, 10) || 1;
             // Se for localização de rua ampla, aplica jitter proporcional ao número predial
-            const jitter = !isExact ? (numVal % 24 - 12) * 0.00008 : 0;
+            const jitter = !isExact ? ((numVal % 24) - 12) * 0.00008 : 0;
 
             const result: CachedCoordinate = {
               lat: parseFloat(item.lat) + jitter,
@@ -288,9 +294,13 @@ export function diagnosePonClients(analysis: Analysis, cityName?: string): PonGi
 
       if (!cleanStreet || cleanStreet.length < 3) {
         reasonCode = "MISSING_ADDRESS";
-        reasonDescription = "Logradouro não informado ou incompleto no cadastro comercial (Topsapp).";
+        reasonDescription =
+          "Logradouro não informado ou incompleto no cadastro comercial (Topsapp).";
         reasonBreakdown.missingAddress++;
-      } else if ((c.latitude !== undefined && isNaN(c.latitude)) || (c.longitude !== undefined && isNaN(c.longitude))) {
+      } else if (
+        (c.latitude !== undefined && isNaN(c.latitude)) ||
+        (c.longitude !== undefined && isNaN(c.longitude))
+      ) {
         reasonCode = "INVALID_COORDINATES";
         reasonDescription = "Coordenadas corrompidas ou formato não numérico.";
         reasonBreakdown.invalidCoordinates++;
@@ -300,11 +310,13 @@ export function diagnosePonClients(analysis: Analysis, cityName?: string): PonGi
         const cache = getGeoCache();
         if (cache[key] === null) {
           reasonCode = "NOT_FOUND_IN_MAP";
-          reasonDescription = "Logradouro ou numeração não localizados nas bases cartográficas (OSM/Google).";
+          reasonDescription =
+            "Logradouro ou numeração não localizados nas bases cartográficas (OSM/Google).";
           reasonBreakdown.notFoundInMap++;
         } else {
           reasonCode = "PENDING_GEOCODE";
-          reasonDescription = "Pendente de geocodificação ou aguardando correspondência cartográfica.";
+          reasonDescription =
+            "Pendente de geocodificação ou aguardando correspondência cartográfica.";
           reasonBreakdown.pendingGeocode++;
         }
       }
@@ -314,12 +326,21 @@ export function diagnosePonClients(analysis: Analysis, cityName?: string): PonGi
       const bKey = `${streetNorm}:::${cleanNum}`;
       const buildingCount = cleanNum ? buildingMap.get(bKey) : undefined;
 
-      const suggestedVariants = generateSearchVariants(cleanStreet, cleanNum, cleanNeigh, effectiveCity);
+      const suggestedVariants = generateSearchVariants(
+        cleanStreet,
+        cleanNum,
+        cleanNeigh,
+        effectiveCity,
+      );
 
       pendingClients.push({
         clientId: c.id,
         client: c,
-        originalAddress: [c.street, c.number ? `Nº ${c.number}` : "", c.neighborhood ? `(${c.neighborhood})` : ""]
+        originalAddress: [
+          c.street,
+          c.number ? `Nº ${c.number}` : "",
+          c.neighborhood ? `(${c.neighborhood})` : "",
+        ]
           .filter(Boolean)
           .join(" "),
         normalizedStreet: parsed.normalizedStreet,
@@ -357,11 +378,15 @@ export function diagnosePonClients(analysis: Analysis, cityName?: string): PonGi
 export async function geocodeSingleClient(
   analysis: Analysis,
   clientId: string,
-  cityName?: string
+  cityName?: string,
 ): Promise<{ updatedAnalysis: Analysis; success: boolean; message: string }> {
   const clientIndex = analysis.clients.findIndex((c) => c.id === clientId);
   if (clientIndex === -1) {
-    return { updatedAnalysis: analysis, success: false, message: "Cliente não encontrado na análise." };
+    return {
+      updatedAnalysis: analysis,
+      success: false,
+      message: "Cliente não encontrado na análise.",
+    };
   }
 
   const client = analysis.clients[clientIndex];
@@ -421,14 +446,19 @@ export async function geocodeSingleClient(
 export async function batchGeocodeAnalysis(
   analysis: Analysis,
   cityName?: string,
-  onProgress?: (progress: GeocodingProgress) => void
+  onProgress?: (progress: GeocodingProgress) => void,
 ): Promise<Analysis> {
   const clients = [...analysis.clients];
   const pendingIndices: number[] = [];
 
   // Identifica clientes sem coordenadas válidas
   clients.forEach((c, idx) => {
-    if (typeof c.latitude !== "number" || typeof c.longitude !== "number" || isNaN(c.latitude) || isNaN(c.longitude)) {
+    if (
+      typeof c.latitude !== "number" ||
+      typeof c.longitude !== "number" ||
+      isNaN(c.latitude) ||
+      isNaN(c.longitude)
+    ) {
       pendingIndices.push(idx);
     }
   });
@@ -487,7 +517,8 @@ export async function batchGeocodeAnalysis(
     clients,
   };
 
-  // Salva no banco e localmente
+  // Salva no banco e localmente. Sem sessão autenticada, `saveAnalysisToDb`
+  // recusa a escrita e devolve false — a alteração fica apenas no aparelho.
   await saveAnalysisToDb(updatedAnalysis);
 
   if (onProgress) {
@@ -511,7 +542,7 @@ export async function setClientManualGps(
   clientId: string,
   lat: number,
   lng: number,
-  cityName?: string
+  cityName?: string,
 ): Promise<Analysis> {
   const updatedClients = analysis.clients.map((c) => {
     if (c.id === clientId) {

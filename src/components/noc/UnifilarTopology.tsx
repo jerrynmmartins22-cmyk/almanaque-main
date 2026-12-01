@@ -1,18 +1,18 @@
 import { useState, useMemo } from "react";
-import { 
-  Server, 
-  Split, 
-  MapPin, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Layers, 
-  Zap, 
-  ArrowDown, 
-  ShieldAlert, 
+import {
+  Server,
+  Split,
+  MapPin,
+  AlertTriangle,
+  CheckCircle2,
+  Layers,
+  Zap,
+  ArrowDown,
+  ShieldAlert,
   ExternalLink,
   ChevronDown,
   ChevronRight,
-  Ruler
+  Ruler,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,12 +53,16 @@ export function UnifilarTopology({
           <h3 className="text-xs font-bold text-white flex items-center gap-2">
             <Split className="h-4 w-4 text-emerald-400" />
             Topologia Unifilar de Caixas (CTOs)
-            <Badge variant="outline" className="text-[9px] px-1 py-0 border-emerald-500/40 text-emerald-400 font-mono">
+            <Badge
+              variant="outline"
+              className="text-[9px] px-1 py-0 border-emerald-500/40 text-emerald-400 font-mono"
+            >
               GPON
             </Badge>
           </h3>
           <p className="text-[10px] text-slate-400">
-            Esquema lógico de distribuição óptica por níveis de cascata e caixas de emenda/atendimento.
+            Esquema lógico de distribuição óptica por níveis de cascata e caixas de
+            emenda/atendimento.
           </p>
         </div>
 
@@ -70,7 +74,6 @@ export function UnifilarTopology({
 
       {/* ÁRVORE ESQUEMÁTICA INTERATIVA */}
       <div className="relative pl-4 sm:pl-6 space-y-6 before:absolute before:left-[19px] sm:before:left-[27px] before:top-6 before:bottom-6 before:w-0.5 before:bg-gradient-to-b before:from-emerald-500 before:via-sky-500 before:to-slate-700">
-        
         {/* NÓ RAIZ: PORTA DA OLT */}
         <div className="relative flex items-start gap-3">
           <div className="h-8 w-8 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-bold shrink-0 shadow-lg shadow-emerald-500/20 z-10">
@@ -86,7 +89,10 @@ export function UnifilarTopology({
                   OLT {oltName} · Slot {slot} / PON {pon}
                 </h4>
               </div>
-              <Badge variant="outline" className="text-[9px] px-1.5 py-0.5 border-emerald-500/40 text-emerald-300 bg-emerald-950/40 font-mono">
+              <Badge
+                variant="outline"
+                className="text-[9px] px-1.5 py-0.5 border-emerald-500/40 text-emerald-300 bg-emerald-950/40 font-mono"
+              >
                 Tx OLT: +4.5 dBm
               </Badge>
             </div>
@@ -98,7 +104,7 @@ export function UnifilarTopology({
           const isFirstLevel = lIdx === 0;
           const prevLevel = lIdx > 0 ? cascadeReport.levels[lIdx - 1] : null;
           const insertionLoss = prevLevel ? Math.abs(level.medianRx - prevLevel.medianRx) : 0;
-          
+
           const criticalInLevel = level.nodes.filter((n) => {
             const rx = n.client.onuRxPower || n.client.oltReceivePower || 0;
             return (rx !== 0 && rx < -26.9) || n.client.status !== "ON LINE";
@@ -110,37 +116,39 @@ export function UnifilarTopology({
           return (
             <div key={level.level} className="relative flex items-start gap-3">
               {/* Marcador do Nível */}
-              <div 
+              <div
                 className={`h-8 w-8 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 z-10 shadow-md ${
                   isLevelCritical
                     ? "bg-rose-500 text-white shadow-rose-500/20"
                     : isFirstLevel
-                    ? "bg-sky-500 text-slate-950 shadow-sky-500/20"
-                    : "bg-slate-800 text-slate-200 border border-slate-700"
+                      ? "bg-sky-500 text-slate-950 shadow-sky-500/20"
+                      : "bg-slate-800 text-slate-200 border border-slate-700"
                 }`}
               >
                 L{level.level + 1}
               </div>
 
               {/* Cartão de Nível / CTO */}
-              <div 
+              <div
                 className={`rounded-xl border transition-all flex-1 overflow-hidden shadow-sm ${
                   isSelected
                     ? "bg-slate-900 border-emerald-500 ring-1 ring-emerald-500/50"
                     : isLevelCritical
-                    ? "bg-slate-900/90 border-rose-500/40"
-                    : "bg-slate-900/80 border-slate-800 hover:border-slate-700"
+                      ? "bg-slate-900/90 border-rose-500/40"
+                      : "bg-slate-900/80 border-slate-800 hover:border-slate-700"
                 }`}
               >
                 {/* CABEÇALHO DO NÍVEL DE CTO */}
-                <div 
+                <div
                   onClick={() => setSelectedBoxId(isSelected ? null : `lvl-${level.level}`)}
                   className="p-3 cursor-pointer select-none hover:bg-slate-800/40 flex items-center justify-between gap-2"
                 >
                   <div>
                     <div className="flex items-center gap-2">
                       <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
-                        {isFirstLevel ? "CTOs Primárias (1º Nível)" : `CTOs em Cascata (Nível ${level.level + 1})`}
+                        {isFirstLevel
+                          ? "CTOs Primárias (1º Nível)"
+                          : `CTOs em Cascata (Nível ${level.level + 1})`}
                       </h4>
                       {insertionLoss > 0 && (
                         <span className="text-[9px] font-mono text-amber-400 px-1 py-0.2 rounded bg-amber-950/40 border border-amber-800/40">
@@ -149,21 +157,33 @@ export function UnifilarTopology({
                       )}
                     </div>
                     <p className="text-[10px] text-slate-400 font-mono mt-0.5">
-                      Mediana: <strong className="text-emerald-400">{level.medianRx.toFixed(1)} dBm</strong> · {level.nodes.length} Casas atendidas
+                      Mediana:{" "}
+                      <strong className="text-emerald-400">{level.medianRx.toFixed(1)} dBm</strong>{" "}
+                      · {level.nodes.length} Casas atendidas
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2">
                     {criticalInLevel > 0 ? (
-                      <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-rose-500/50 text-rose-400 bg-rose-950/30 font-mono">
+                      <Badge
+                        variant="outline"
+                        className="text-[9px] px-1.5 py-0 border-rose-500/50 text-rose-400 bg-rose-950/30 font-mono"
+                      >
                         {criticalInLevel} atenuados
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-emerald-500/50 text-emerald-400 bg-emerald-950/30 font-mono">
+                      <Badge
+                        variant="outline"
+                        className="text-[9px] px-1.5 py-0 border-emerald-500/50 text-emerald-400 bg-emerald-950/30 font-mono"
+                      >
                         Balanceada
                       </Badge>
                     )}
-                    {isSelected ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
+                    {isSelected ? (
+                      <ChevronDown className="h-4 w-4 text-slate-400" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 text-slate-400" />
+                    )}
                   </div>
                 </div>
 
@@ -189,7 +209,8 @@ export function UnifilarTopology({
                               {grp.name}
                             </span>
                             <span className="text-[10px] text-slate-400 font-mono">
-                              {grp.nodes.length} casas {criticalInGroup > 0 ? `· ${criticalInGroup} com defeito` : ""}
+                              {grp.nodes.length} casas{" "}
+                              {criticalInGroup > 0 ? `· ${criticalInGroup} com defeito` : ""}
                             </span>
                           </div>
 

@@ -2,13 +2,17 @@ import type { PpoeMatch } from "@/types/olt";
 
 const norm = (s: string): string => {
   if (!s) return "";
-  const lower = s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const lower = s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
   const local = lower.split("@")[0];
   return local.replace(/[^a-z0-9.]/g, "");
 };
 
 function levenshtein(a: string, b: string): number {
-  const m = a.length, n = b.length;
+  const m = a.length,
+    n = b.length;
   if (!m) return n;
   if (!n) return m;
   const dp = new Array(n + 1).fill(0).map((_, i) => i);
@@ -26,10 +30,15 @@ function levenshtein(a: string, b: string): number {
 
 function seqSim(a: string, b: string): number {
   if (!a || !b) return 0;
-  let i = 0, j = 0, common = 0;
+  let i = 0,
+    j = 0,
+    common = 0;
   while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { common++; i++; j++; }
-    else if (a.length - i > b.length - j) i++;
+    if (a[i] === b[j]) {
+      common++;
+      i++;
+      j++;
+    } else if (a.length - i > b.length - j) i++;
     else j++;
   }
   return (2 * common) / (a.length + b.length);

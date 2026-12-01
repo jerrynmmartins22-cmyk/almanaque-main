@@ -41,13 +41,19 @@ export function parseTopsappFile(text: string): TopsappRecord[] {
     const [rxMedia = 0, txMedia = 0, rxPower = 0, txPower = 0] = nums;
 
     // Address on next line(s)
-    let street = "", number = "", reference = "", neighborhood = "";
+    let street = "",
+      number = "",
+      reference = "",
+      neighborhood = "";
     for (let j = 1; j <= 3 && i + j < lines.length; j++) {
       const next = lines[i + j];
       if (!next.trim()) continue;
       if (dataLine.test(next) || portaSlotPon.test(next) || portaDash.test(next)) break;
       // Address line: split by 2+ spaces into columns
-      const cols = next.split(/\s{2,}/).map((c) => c.trim()).filter(Boolean);
+      const cols = next
+        .split(/\s{2,}/)
+        .map((c) => c.trim())
+        .filter(Boolean);
       if (cols.length >= 2) {
         street = formatStreetForDisplay(cols[0] || "");
         number = cols[1] || "";
@@ -89,14 +95,22 @@ export function parseUnm2000Data(text: string): Unm2000Record[] {
     if (!sm) continue;
     const status = sm[1].toUpperCase().replace(/\s+/g, " ") as OnuStatus;
     const rest = raw.replace(sm[0], "").trim();
-    const tokens = rest.split(/\t|\s{2,}/).map((t) => t.trim()).filter(Boolean);
+    const tokens = rest
+      .split(/\t|\s{2,}/)
+      .map((t) => t.trim())
+      .filter(Boolean);
 
-    let ppoe = "", model = "", serial = "", mac = "";
-    let slot = 0, pon = 0, onuNumber = 0;
+    let ppoe = "",
+      model = "",
+      serial = "",
+      mac = "";
+    let slot = 0,
+      pon = 0,
+      onuNumber = 0;
     const numericCandidates: number[] = [];
 
     for (const t of tokens) {
-      if (!ppoe && (t.includes("@") || /^[a-z][\w.\-]*\.[a-z]{2,}$/i.test(t))) {
+      if (!ppoe && (t.includes("@") || /^[a-z][\w.-]*\.[a-z]{2,}$/i.test(t))) {
         ppoe = t;
         continue;
       }
@@ -112,7 +126,7 @@ export function parseUnm2000Data(text: string): Unm2000Record[] {
         serial = t;
         continue;
       }
-      if (/^([\da-f]{2}[:\-]){5}[\da-f]{2}$/i.test(t)) {
+      if (/^([\da-f]{2}[:-]){5}[\da-f]{2}$/i.test(t)) {
         mac = t;
         continue;
       }

@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { geocodeSingleClient, setClientManualGps } from "@/services/geocodingService";
+import { isAuthenticated } from "@/lib/auth";
 
 interface GisDiagnosticDialogProps {
   open: boolean;
@@ -114,7 +115,14 @@ export function GisDiagnosticDialog({
           const accuracy = Math.round(pos.coords.accuracy);
 
           const updated = await setClientManualGps(analysis, clientId, lat, lng, cityName);
-          toast.success(`GPS gravado para ${clientName || "cliente"}! (Precisão: ±${accuracy}m)`);
+          const signedIn = await isAuthenticated();
+          if (signedIn) {
+            toast.success(`GPS gravado para ${clientName || "cliente"}! (Precisão: ±${accuracy}m)`);
+          } else {
+            toast.warning(
+              `GPS aplicado só neste aparelho (±${accuracy}m). Entre com sua conta para gravar no servidor.`,
+            );
+          }
           if (onAnalysisUpdated) {
             onAnalysisUpdated(updated);
           }
@@ -129,7 +137,7 @@ export function GisDiagnosticDialog({
         else if (err.code === 3) msg = "Tempo limite para captura de GPS excedido.";
         toast.error(msg);
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     );
   };
 
@@ -153,13 +161,17 @@ export function GisDiagnosticDialog({
                 </div>
                 <DialogTitle className="text-sm sm:text-lg font-bold text-white flex items-center gap-2 flex-wrap text-left">
                   <span>Diagnóstico GIS & Auditoria</span>
-                  <Badge variant="outline" className="border-sky-500/30 text-sky-400 text-[10px] sm:text-xs">
+                  <Badge
+                    variant="outline"
+                    className="border-sky-500/30 text-sky-400 text-[10px] sm:text-xs"
+                  >
                     PON: {analysis.name}
                   </Badge>
                 </DialogTitle>
               </div>
               <DialogDescription className="text-[11px] sm:text-xs text-slate-400 text-left">
-                Auditoria de compatibilidade entre cadastros comerciais (ERP/Topsapp) e bases cartográficas (OSM/Google).
+                Auditoria de compatibilidade entre cadastros comerciais (ERP/Topsapp) e bases
+                cartográficas (OSM/Google).
               </DialogDescription>
             </div>
 
@@ -171,7 +183,9 @@ export function GisDiagnosticDialog({
                 className="h-9 sm:h-8 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shrink-0 flex items-center justify-center gap-1.5 w-full sm:w-auto"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${isBatchRunning ? "animate-spin" : ""}`} />
-                {isBatchRunning ? "Localizando..." : `Localizar ${diagnostic.pendingCount} Pendentes`}
+                {isBatchRunning
+                  ? "Localizando..."
+                  : `Localizar ${diagnostic.pendingCount} Pendentes`}
               </Button>
             )}
           </div>
@@ -185,7 +199,10 @@ export function GisDiagnosticDialog({
               Localizados no Mapa
             </div>
             <div className="text-lg font-extrabold text-white">
-              {diagnostic.geolocatedCount} <span className="text-xs text-slate-400 font-normal">/ {diagnostic.totalClients}</span>
+              {diagnostic.geolocatedCount}{" "}
+              <span className="text-xs text-slate-400 font-normal">
+                / {diagnostic.totalClients}
+              </span>
             </div>
             <div className="text-[11px] text-emerald-400 font-semibold mt-0.5">
               {diagnostic.coveragePercent}% de cobertura da PON
@@ -197,12 +214,8 @@ export function GisDiagnosticDialog({
               <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
               Clientes Pendentes
             </div>
-            <div className="text-lg font-extrabold text-amber-300">
-              {diagnostic.pendingCount}
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Aguardam normalização ou GPS
-            </div>
+            <div className="text-lg font-extrabold text-amber-300">{diagnostic.pendingCount}</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Aguardam normalização ou GPS</div>
           </div>
 
           <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
@@ -211,7 +224,8 @@ export function GisDiagnosticDialog({
               Precisão Cadastral
             </div>
             <div className="text-sm font-bold text-white">
-              {diagnostic.exactMatchesCount} <span className="text-xs font-normal text-slate-400">exatos</span>
+              {diagnostic.exactMatchesCount}{" "}
+              <span className="text-xs font-normal text-slate-400">exatos</span>
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
               {diagnostic.approximateMatchesCount} aproximados na via
@@ -226,9 +240,7 @@ export function GisDiagnosticDialog({
             <div className="text-lg font-extrabold text-purple-300">
               {diagnostic.buildingGroups.length}
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Locais com números repetidos
-            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Locais com números repetidos</div>
           </div>
         </div>
 
@@ -241,7 +253,11 @@ export function GisDiagnosticDialog({
                 Por que estes clientes não apareciam no mapa?
               </p>
               <p className="text-[11px] leading-relaxed text-amber-200/80">
-                A divergência ocorre quando o ERP cadastra abreviações (ex: <i>"R."</i>, <i>"Ver."</i>, <i>"Dr."</i>), sufixos truncados ou números prediais ainda não indexados nas bases cartográficas públicas. O motor inteligente agora gera automaticamente até 4 variantes de busca, aplica similaridade fonética Jaro-Winkler e permite gravar a posição real via GPS do técnico em campo.
+                A divergência ocorre quando o ERP cadastra abreviações (ex: <i>"R."</i>,{" "}
+                <i>"Ver."</i>, <i>"Dr."</i>), sufixos truncados ou números prediais ainda não
+                indexados nas bases cartográficas públicas. O motor inteligente agora gera
+                automaticamente até 4 variantes de busca, aplica similaridade fonética Jaro-Winkler
+                e permite gravar a posição real via GPS do técnico em campo.
               </p>
             </div>
           </div>
@@ -293,7 +309,9 @@ export function GisDiagnosticDialog({
                     {diagnostic.pendingCount === 0 ? (
                       <div className="flex flex-col items-center gap-2">
                         <CheckCircle2 className="h-8 w-8 text-emerald-400" />
-                        <span className="font-semibold text-slate-300">100% da PON georreferenciada!</span>
+                        <span className="font-semibold text-slate-300">
+                          100% da PON georreferenciada!
+                        </span>
                         <span>Todos os clientes possuem coordenadas válidas no mapa.</span>
                       </div>
                     ) : (
@@ -318,7 +336,10 @@ export function GisDiagnosticDialog({
                                 <span className="font-bold text-xs sm:text-sm text-white truncate">
                                   {c.clientName || "Cliente Sem Nome"}
                                 </span>
-                                <Badge variant="outline" className="text-[10px] bg-slate-800 text-slate-300 border-slate-700">
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] bg-slate-800 text-slate-300 border-slate-700"
+                                >
                                   ONU #{c.onuNumber || "?"}
                                 </Badge>
                                 {c.ppoe && (
@@ -329,7 +350,8 @@ export function GisDiagnosticDialog({
                                 {item.isLikelyBuilding && (
                                   <Badge className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
                                     <Building2 className="h-3 w-3" />
-                                    Prédio ({item.buildingGroupCount} assinantes no nº {item.number})
+                                    Prédio ({item.buildingGroupCount} assinantes no nº {item.number}
+                                    )
                                   </Badge>
                                 )}
                               </div>
@@ -342,8 +364,8 @@ export function GisDiagnosticDialog({
                                 item.reasonCode === "MISSING_ADDRESS"
                                   ? "border-red-500/30 text-red-400 bg-red-500/10"
                                   : item.reasonCode === "NOT_FOUND_IN_MAP"
-                                  ? "border-amber-500/30 text-amber-400 bg-amber-500/10"
-                                  : "border-sky-500/30 text-sky-400 bg-sky-500/10"
+                                    ? "border-amber-500/30 text-amber-400 bg-amber-500/10"
+                                    : "border-sky-500/30 text-sky-400 bg-sky-500/10"
                               }`}
                             >
                               {item.reasonCode === "MISSING_ADDRESS" && "Endereço Incompleto"}
@@ -396,7 +418,9 @@ export function GisDiagnosticDialog({
                               </Button>
 
                               <Button
-                                onClick={() => handleRecordTechnicianGps(item.clientId, c.clientName)}
+                                onClick={() =>
+                                  handleRecordTechnicianGps(item.clientId, c.clientName)
+                                }
                                 size="sm"
                                 variant="outline"
                                 className="h-9 sm:h-7 px-2 text-[11px] rounded-lg border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 flex items-center justify-center gap-1"
@@ -412,7 +436,9 @@ export function GisDiagnosticDialog({
                                 size="sm"
                                 className="h-9 sm:h-7 px-2.5 text-[11px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold flex items-center justify-center gap-1"
                               >
-                                <RefreshCw className={`h-3 w-3 shrink-0 ${isLoading ? "animate-spin" : ""}`} />
+                                <RefreshCw
+                                  className={`h-3 w-3 shrink-0 ${isLoading ? "animate-spin" : ""}`}
+                                />
                                 <span className="truncate">{isLoading ? "..." : "Buscar"}</span>
                               </Button>
                             </div>
@@ -435,7 +461,9 @@ export function GisDiagnosticDialog({
                 ) : (
                   <div className="space-y-3">
                     <p className="text-xs text-slate-400">
-                      Quando o número da casa se repete múltiplas vezes no mesmo logradouro, trata-se de um edifício residencial, comercial ou condomínio vertical. O mapa FTTH aplica dispersão radial automática para evitar sobreposição de pinos.
+                      Quando o número da casa se repete múltiplas vezes no mesmo logradouro,
+                      trata-se de um edifício residencial, comercial ou condomínio vertical. O mapa
+                      FTTH aplica dispersão radial automática para evitar sobreposição de pinos.
                     </p>
 
                     {diagnostic.buildingGroups.map((bg, idx) => (

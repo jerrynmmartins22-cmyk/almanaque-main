@@ -1,4 +1,10 @@
-import type { ClientData, TopsappRecord, Unm2000Record, TelemetryRecord, OnuStatus } from "@/types/olt";
+import type {
+  ClientData,
+  TopsappRecord,
+  Unm2000Record,
+  TelemetryRecord,
+  OnuStatus,
+} from "@/types/olt";
 import { findBestPpoeMatch } from "./ppoe-matcher";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -26,15 +32,16 @@ export function mergeData(opts: {
   const { topsapp, unm, telemetry, targetSlot, targetPon, existing = [], oltInfo } = opts;
 
   // Filter UNM and telemetry by slot/pon when present
-  let unmF = unm.filter((u) =>
-    (targetSlot == null || u.slot === targetSlot) &&
-    (targetPon == null || u.pon === targetPon)
+  let unmF = unm.filter(
+    (u) =>
+      (targetSlot == null || u.slot === targetSlot) && (targetPon == null || u.pon === targetPon),
   );
   if (unmF.length === 0 && unm.length > 0) unmF = unm;
 
-  let topsF = topsapp.filter((t) =>
-    (targetSlot == null || t.slot == null || t.slot === targetSlot) &&
-    (targetPon == null || t.pon == null || t.pon === targetPon)
+  let topsF = topsapp.filter(
+    (t) =>
+      (targetSlot == null || t.slot == null || t.slot === targetSlot) &&
+      (targetPon == null || t.pon == null || t.pon === targetPon),
   );
   if (topsF.length === 0 && topsapp.length > 0) topsF = topsapp;
 
@@ -138,11 +145,16 @@ export function mergeData(opts: {
 
 export function getStatusSeverity(s: OnuStatus): number {
   switch (s) {
-    case "ON LINE": return 0;
-    case "DYINGGASP": return 2;
-    case "LINK LOSS": return 3;
-    case "OFF LINE": return 3;
-    default: return 1;
+    case "ON LINE":
+      return 0;
+    case "DYINGGASP":
+      return 2;
+    case "LINK LOSS":
+      return 3;
+    case "OFF LINE":
+      return 3;
+    default:
+      return 1;
   }
 }
 

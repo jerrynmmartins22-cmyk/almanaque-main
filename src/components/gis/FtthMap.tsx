@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { GeoClient, MapTileLayerType, StreetGisSummary, StreetGeometryData } from "@/types/gis";
+import type {
+  GeoClient,
+  MapTileLayerType,
+  StreetGisSummary,
+  StreetGeometryData,
+} from "@/types/gis";
 import {
   Crosshair,
   Layers,
@@ -59,7 +64,10 @@ export function FtthMap({
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Provedores de Camadas de Mapa
-  const tileUrls: Record<MapTileLayerType, { url: string; attribution: string; subdomains?: string[] }> = {
+  const tileUrls: Record<
+    MapTileLayerType,
+    { url: string; attribution: string; subdomains?: string[] }
+  > = {
     "google-hybrid": {
       url: "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
       attribution: "&copy; Google Maps Satélite",
@@ -153,19 +161,27 @@ export function FtthMap({
     if (!showSignalLines) return;
 
     // Lista de ruas a desenhar
-    const summariesToRender = streetSummaries.length > 0
-      ? streetSummaries
-      : selectedStreetSummary
-      ? [selectedStreetSummary]
-      : [];
+    const summariesToRender =
+      streetSummaries.length > 0
+        ? streetSummaries
+        : selectedStreetSummary
+          ? [selectedStreetSummary]
+          : [];
 
     summariesToRender.forEach((summary) => {
       // 1. Obtém os segmentos da geometria da via
       let segments: [number, number][][] = [];
 
-      if (streetGeometry && streetGeometry.street === summary.street && streetGeometry.status === "found") {
+      if (
+        streetGeometry &&
+        streetGeometry.street === summary.street &&
+        streetGeometry.status === "found"
+      ) {
         segments = streetGeometry.segments;
-      } else if (allStreetGeometries[summary.street] && allStreetGeometries[summary.street].status === "found") {
+      } else if (
+        allStreetGeometries[summary.street] &&
+        allStreetGeometries[summary.street].status === "found"
+      ) {
         segments = allStreetGeometries[summary.street].segments;
       } else if (summary.geometry && summary.geometry.status === "found") {
         segments = summary.geometry.segments;
@@ -188,7 +204,11 @@ export function FtthMap({
       let coreWeight = isSelected ? 6 : 4.5;
       let badgeType: "CRITICAL" | "WARNING" | "NONE" = "NONE";
 
-      if (summary.healthStatus === "CRITICAL" || summary.offlineCount > 0 || summary.criticalCount > 0) {
+      if (
+        summary.healthStatus === "CRITICAL" ||
+        summary.offlineCount > 0 ||
+        summary.criticalCount > 0
+      ) {
         casingColor = "#ef4444"; // Vermelho vibrante
         coreColor = "#dc2626";
         haloWeight = isSelected ? 14 : 9;
@@ -243,15 +263,15 @@ export function FtthMap({
           `<div class="p-1 text-xs space-y-1">` +
             `<div class="font-extrabold text-white text-sm">${summary.street}</div>` +
             `<div class="flex items-center gap-1 font-bold" style="color: ${coreColor}">` +
-              `<span>● ${summary.statusBadgeLabel}</span>` +
+            `<span>● ${summary.statusBadgeLabel}</span>` +
             `</div>` +
             `<div class="text-slate-300">${summary.totalClients} pontos (${summary.onlineCount} ON, ${summary.offlineCount} OFF)</div>` +
             (summary.biasAnomalyCount > 0
               ? `<div class="text-amber-300 font-semibold">⚠ ${summary.biasAnomalyCount} ponto(s) com BIAS fora do padrão</div>`
               : "") +
             `<div class="text-slate-400">Sinal Médio: <strong>${summary.avgRx !== 0 ? summary.avgRx.toFixed(1) + " dBm" : "Sem leitura"}</strong></div>` +
-          `</div>`,
-          { sticky: true, opacity: 0.95 }
+            `</div>`,
+          { sticky: true, opacity: 0.95 },
         );
 
         coreLine.on("click", () => {
@@ -281,7 +301,9 @@ export function FtthMap({
             iconSize: [0, 0],
           });
 
-          const badgeMarker = L.marker(midCoord, { icon: badgeIcon }).addTo(streetLayerGroupRef.current!);
+          const badgeMarker = L.marker(midCoord, { icon: badgeIcon }).addTo(
+            streetLayerGroupRef.current!,
+          );
           badgeMarker.on("click", () => {
             onSelectStreet(summary.street);
           });
@@ -307,7 +329,9 @@ export function FtthMap({
             iconSize: [0, 0],
           });
 
-          const badgeMarker = L.marker(midCoord, { icon: badgeIcon }).addTo(streetLayerGroupRef.current!);
+          const badgeMarker = L.marker(midCoord, { icon: badgeIcon }).addTo(
+            streetLayerGroupRef.current!,
+          );
           badgeMarker.on("click", () => {
             onSelectStreet(summary.street);
           });
@@ -320,7 +344,13 @@ export function FtthMap({
       const bounds = L.latLngBounds(selectedStreetSummary.clientCoordinates);
       mapInstanceRef.current.fitBounds(bounds, { padding: [55, 55], maxZoom: 18 });
     }
-  }, [showSignalLines, streetSummaries, selectedStreetSummary, streetGeometry, allStreetGeometries]);
+  }, [
+    showSignalLines,
+    streetSummaries,
+    selectedStreetSummary,
+    streetGeometry,
+    allStreetGeometries,
+  ]);
 
   // 4. Enquadramento global se não houver rua selecionada
   useEffect(() => {
@@ -364,7 +394,8 @@ export function FtthMap({
       }
 
       // Estilo de foco na rua selecionada
-      const opacityClass = hasStreetSelected && !isPartOfSelectedStreet ? "opacity-50 scale-90" : "opacity-100";
+      const opacityClass =
+        hasStreetSelected && !isPartOfSelectedStreet ? "opacity-50 scale-90" : "opacity-100";
       const highlightRing = isPartOfSelectedStreet
         ? `box-shadow: 0 0 0 3px #38bdf8, 0 4px 12px rgba(0,0,0,0.5);`
         : `box-shadow: 0 3px 8px rgba(0,0,0,0.4);`;
@@ -401,9 +432,9 @@ export function FtthMap({
 
       marker.bindTooltip(
         `<strong>${gc.client.clientName || `ONU #${gc.client.onuNumber}`}</strong><br/>` +
-        `${gc.client.street}, Nº ${gc.client.number || "S/N"}<br/>` +
-        `Sinal: <strong>${gc.rxPower !== 0 ? gc.rxPower.toFixed(1) + " dBm" : "Sem luz"}</strong>`,
-        { direction: "top", offset: [0, -28], opacity: 0.95 }
+          `${gc.client.street}, Nº ${gc.client.number || "S/N"}<br/>` +
+          `Sinal: <strong>${gc.rxPower !== 0 ? gc.rxPower.toFixed(1) + " dBm" : "Sem luz"}</strong>`,
+        { direction: "top", offset: [0, -28], opacity: 0.95 },
       );
 
       marker.addTo(markersLayerRef.current!);
@@ -445,7 +476,9 @@ export function FtthMap({
           });
 
           const techMarker = L.marker([latitude, longitude], { icon: techIcon })
-            .bindPopup(`<strong>Você está aqui</strong><br/>Precisão GPS: ~${Math.round(accuracy)}m`)
+            .bindPopup(
+              `<strong>Você está aqui</strong><br/>Precisão GPS: ~${Math.round(accuracy)}m`,
+            )
             .addTo(mapInstanceRef.current);
 
           technicianMarkerRef.current = techMarker;
@@ -456,14 +489,16 @@ export function FtthMap({
         setIsLocatingTechnician(false);
         toast.error("Não foi possível obter a sua localização GPS.");
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 10000 },
     );
   };
 
   return (
     <div
       className={`relative w-full rounded-2xl overflow-hidden border border-slate-800 shadow-2xl transition-all ${
-        isFullscreen ? "fixed inset-0 z-[2000] rounded-none border-none h-[100dvh]" : "h-[62dvh] min-h-[400px] md:h-[74vh]"
+        isFullscreen
+          ? "fixed inset-0 z-[2000] rounded-none border-none h-[100dvh]"
+          : "h-[62dvh] min-h-[400px] md:h-[74vh]"
       }`}
     >
       {/* MAPA LEAFLET */}
@@ -480,7 +515,8 @@ export function FtthMap({
           ) : streetGeometry?.status === "found" ? (
             <div className="px-3 py-1.5 rounded-xl bg-slate-900/90 border border-emerald-500/50 text-emerald-300 text-xs font-semibold flex items-center gap-2 shadow-lg backdrop-blur-md">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              Traçado viário {streetGeometry.source === "osm-way" ? "OpenStreetMap" : "Roteamento OSRM"} ativo
+              Traçado viário{" "}
+              {streetGeometry.source === "osm-way" ? "OpenStreetMap" : "Roteamento OSRM"} ativo
             </div>
           ) : streetGeometry?.status === "not_found" ? (
             <div className="px-3 py-1.5 rounded-xl bg-slate-900/95 border border-amber-500/60 text-amber-300 text-xs font-semibold flex items-center gap-2 shadow-lg backdrop-blur-md">
@@ -506,7 +542,9 @@ export function FtthMap({
 
           {showLayerMenu && (
             <div className="absolute right-0 top-13 w-48 bg-slate-900/98 backdrop-blur-md border border-slate-700/80 rounded-2xl shadow-2xl p-2 space-y-1 text-xs text-white z-[1000] animate-in fade-in slide-in-from-top-2">
-              <span className="text-[10px] uppercase font-bold text-slate-400 px-2 block">Camadas do Mapa</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400 px-2 block">
+                Camadas do Mapa
+              </span>
               {[
                 { id: "google-hybrid", label: "🛰️ Google Satélite" },
                 { id: "google-streets", label: "🗺️ Google Ruas" },
@@ -560,7 +598,9 @@ export function FtthMap({
           className="h-11 w-11 rounded-2xl bg-slate-900/95 border border-slate-700/80 text-white shadow-xl backdrop-blur-md hover:bg-slate-800 active:scale-95"
           title="Minha localização no mapa"
         >
-          <Crosshair className={`h-5 w-5 text-emerald-400 ${isLocatingTechnician ? "animate-spin" : ""}`} />
+          <Crosshair
+            className={`h-5 w-5 text-emerald-400 ${isLocatingTechnician ? "animate-spin" : ""}`}
+          />
         </Button>
 
         {/* ZOOM IN / OUT AGRUPADOS (ECONOMIZA ESPAÇO VERTICAL NO MOBILE) */}
@@ -595,7 +635,11 @@ export function FtthMap({
           className="h-11 w-11 rounded-2xl bg-slate-900/95 border border-slate-700/80 text-white shadow-xl backdrop-blur-md hover:bg-slate-800 active:scale-95"
           title={isFullscreen ? "Minimizar" : "Tela Cheia"}
         >
-          {isFullscreen ? <Minimize2 className="h-5 w-5 text-amber-400" /> : <Maximize2 className="h-5 w-5 text-slate-200" />}
+          {isFullscreen ? (
+            <Minimize2 className="h-5 w-5 text-amber-400" />
+          ) : (
+            <Maximize2 className="h-5 w-5 text-slate-200" />
+          )}
         </Button>
       </div>
 

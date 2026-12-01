@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   fetchHierarchyFromDb,
   fetchAnalysesFromDb,
+  fetchWorkGroupsFromDb,
   subscribeToRealtimeUpdates,
 } from "@/services/dataService";
 import type { Analysis, City } from "@/types/olt";
@@ -16,11 +17,22 @@ export const NOC_QUERY_KEYS = {
 
 interface UseNocDataOptions {
   enableNetworkToasts?: boolean;
+  /**
+   * Indica se há sessão autenticada.
+   *
+   * O resultado muda de forma e de conteúdo entre os dois modos: anônimo traz
+   * apenas diagnóstico/localização (sem nome ou PPPoE). Por isso a chave de
+   * cache inclui o escopo — sem isso, o técnico sem login e o Call Center no
+   * mesmo aparelho compartilhariam a mesma entrada, e um modo serviria os dados
+   * do outro.
+   */
+  authScope?: boolean;
 }
 
 export function useNocData(options: UseNocDataOptions = {}) {
-  const { enableNetworkToasts = false } = options;
+  const { enableNetworkToasts = false, authScope = false } = options;
   const queryClient = useQueryClient();
+  const scope = authScope ? "auth" : "public";
 
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true,
@@ -28,22 +40,23 @@ export function useNocData(options: UseNocDataOptions = {}) {
   const [lastSync, setLastSync] = useState<Date>(() => new Date());
 
   const hierarchyQuery = useQuery({
-    queryKey: NOC_QUERY_KEYS.hierarchy,
+    queryKey: [...NOC_QUERY_KEYS.hierarchy, scope],
     queryFn: fetchHierarchyFromDb,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
 
   const analysesQuery = useQuery({
-    queryKey: NOC_QUERY_KEYS.analyses,
-    queryFn: fetchAnalysesFromDb,
+    queryKey: [...NOC_QUERY_KEYS.analyses, scope],
+    queryFn: () => fetchAnalysesFromDb(authScope ? "auth" : "public"),
     staleTime: 30_000,
     refetchOnWindowFocus: false,
+    enabled: true,
   });
 
   const workGroupsQuery = useQuery({
-    queryKey: NOC_QUERY_KEYS.workGroups,
-    queryFn: async () => [],
+    queryKey: [...NOC_QUERY_KEYS.workGroups, scope],
+    queryFn: fetchWorkGroupsFromDb,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
@@ -52,8 +65,9 @@ export function useNocData(options: UseNocDataOptions = {}) {
     async (showToast = false) => {
       try {
         await Promise.all([
-          queryClient.refetchQueries({ queryKey: NOC_QUERY_KEYS.hierarchy }),
-          queryClient.refetchQueries({ queryKey: NOC_QUERY_KEYS.analyses }),
+          queryClient.refetchQueries({ queryKey: [...NOC_QUERY_KEYS.hierarchy, scope] }),
+          queryClient.refetchQueries({ queryKey: [...NOC_QUERY_KEYS.analyses, scope] }),
+          queryClient.refetchQueries({ queryKey: [...NOC_QUERY_KEYS.workGroups, scope] }),
         ]);
         setLastSync(new Date());
         if (showToast) {
@@ -66,7 +80,7 @@ export function useNocData(options: UseNocDataOptions = {}) {
         }
       }
     },
-    [queryClient],
+    [queryClient, scope],
   );
 
   useEffect(() => {
@@ -90,11 +104,11 @@ export function useNocData(options: UseNocDataOptions = {}) {
 
     const unsubscribe = subscribeToRealtimeUpdates(
       () => {
-        void queryClient.invalidateQueries({ queryKey: NOC_QUERY_KEYS.analyses });
+        void queryClient.invalidateQueries({ queryKey: [...NOC_QUERY_KEYS.analyses, scope] });
         setLastSync(new Date());
       },
       () => {
-        void queryClient.invalidateQueries({ queryKey: NOC_QUERY_KEYS.hierarchy });
+        void queryClient.invalidateQueries({ queryKey: [...NOC_QUERY_KEYS.hierarchy, scope] });
         setLastSync(new Date());
       },
     );
@@ -104,29 +118,30 @@ export function useNocData(options: UseNocDataOptions = {}) {
       window.removeEventListener("offline", handleOffline);
       unsubscribe();
     };
-  }, [enableNetworkToasts, queryClient, syncNow]);
+  }, [enableNetworkToasts, queryClient, syncNow, scope]);
 
   const setCities = useCallback(
     (updater: City[] | ((prev: City[]) => City[])) => {
-      queryClient.setQueryData<City[]>(NOC_QUERY_KEYS.hierarchy, (prev = []) =>
+      queryClient.setQueryData<City[]>([...NOC_QUERY_KEYS.hierarchy, scope], (prev = []) =>
         typeof updater === "function" ? updater(prev) : updater,
       );
     },
-    [queryClient],
+    [queryClient, scope],
   );
 
   const setAnalyses = useCallback(
     (updater: Analysis[] | ((prev: Analysis[]) => Analysis[])) => {
-      queryClient.setQueryData<Analysis[]>(NOC_QUERY_KEYS.analyses, (prev = []) =>
+      queryClient.setQueryData<Analysis[]>([...NOC_QUERY_KEYS.analyses, scope], (prev = []) =>
         typeof updater === "function" ? updater(prev) : updater,
       );
     },
-    [queryClient],
+    [queryClient, scope],
   );
 
   return {
     cities: hierarchyQuery.data ?? [],
     analyses: analysesQuery.data ?? [],
+    workGroups: workGroupsQuery.data ?? [],
     setCities,
     setAnalyses,
     loading: hierarchyQuery.isLoading || analysesQuery.isLoading,

@@ -1,10 +1,21 @@
 import { useState, useMemo, useEffect } from "react";
 import type { Analysis, City, ClientData } from "@/types/olt";
-import type { GeoClient, MapFilterState, GeocodingProgress, OutageCluster, StreetGisSummary, StreetGeometryData } from "@/types/gis";
+import type {
+  GeoClient,
+  MapFilterState,
+  GeocodingProgress,
+  OutageCluster,
+  StreetGisSummary,
+  StreetGeometryData,
+} from "@/types/gis";
 import { toGeoClient, detectOutageClusters, buildStreetSummaries } from "@/utils/gis-analyzer";
 import { batchGeocodeAnalysis, diagnosePonClients } from "@/services/geocodingService";
+import { isAuthenticated } from "@/lib/auth";
 import { applyBuildingMicroOffset } from "@/services/addressNormalizationService";
-import { fetchStreetRealGeometry, batchFetchStreetGeometries } from "@/services/streetGeometryService";
+import {
+  fetchStreetRealGeometry,
+  batchFetchStreetGeometries,
+} from "@/services/streetGeometryService";
 import { FtthMap } from "./FtthMap";
 import { ClientMapDrawer } from "./ClientMapDrawer";
 import { MapSummaryBar } from "./MapSummaryBar";
@@ -44,7 +55,9 @@ export function FtthMapContainer({
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [geocodingProgress, setGeocodingProgress] = useState<GeocodingProgress | null>(null);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
-  const [allStreetGeometries, setAllStreetGeometries] = useState<Record<string, StreetGeometryData>>({});
+  const [allStreetGeometries, setAllStreetGeometries] = useState<
+    Record<string, StreetGeometryData>
+  >({});
   const [showSignalLines, setShowSignalLines] = useState<boolean>(true);
 
   // Estado dos filtros
@@ -213,7 +226,8 @@ export function FtthMapContainer({
   // Contadores
   const totalGeolocated = allGeoClients.length;
   const pendingGeolocated = clients.length - totalGeolocated;
-  const coveragePercent = clients.length > 0 ? Math.round((totalGeolocated / clients.length) * 100) : 0;
+  const coveragePercent =
+    clients.length > 0 ? Math.round((totalGeolocated / clients.length) * 100) : 0;
 
   const onlineCount = filteredGeoClients.filter((c) => !c.isOffline).length;
   const offlineCount = filteredGeoClients.filter((c) => c.isOffline).length;
@@ -226,16 +240,21 @@ export function FtthMapContainer({
     toast.info("Iniciando geolocalização dos clientes pendentes...");
 
     try {
-      const updated = await batchGeocodeAnalysis(
-        activeAnalysis,
-        currentCity?.name,
-        (progress) => setGeocodingProgress(progress)
+      const updated = await batchGeocodeAnalysis(activeAnalysis, currentCity?.name, (progress) =>
+        setGeocodingProgress(progress),
       );
 
+      const signedIn = await isAuthenticated();
       if (onAnalysisUpdated) {
         onAnalysisUpdated(updated);
       }
-      toast.success("Geolocalização concluída e salva no banco!");
+      if (signedIn) {
+        toast.success("Geolocalização concluída e salva no banco!");
+      } else {
+        toast.warning(
+          "Geolocalização concluída neste aparelho. Entre com sua conta para gravar no servidor.",
+        );
+      }
     } catch (err) {
       toast.error("Erro durante o processo de geocodificação.");
     } finally {
@@ -261,7 +280,9 @@ export function FtthMapContainer({
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-extrabold text-sm sm:text-base text-white">Mapa Operacional FTTH</span>
+              <span className="font-extrabold text-sm sm:text-base text-white">
+                Mapa Operacional FTTH
+              </span>
               <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-sky-300 font-mono text-xs font-bold">
                 {totalGeolocated} de {clients.length} no mapa ({coveragePercent}%)
               </span>
@@ -298,9 +319,13 @@ export function FtthMapContainer({
                 !ponDiagnostic ? "col-span-2" : ""
               }`}
             >
-              <RefreshCw className={`h-4 w-4 shrink-0 ${geocodingProgress?.isRunning ? "animate-spin" : ""}`} />
+              <RefreshCw
+                className={`h-4 w-4 shrink-0 ${geocodingProgress?.isRunning ? "animate-spin" : ""}`}
+              />
               <span className="truncate">
-                {geocodingProgress?.isRunning ? "Localizando..." : `Localizar (${pendingGeolocated})`}
+                {geocodingProgress?.isRunning
+                  ? "Localizando..."
+                  : `Localizar (${pendingGeolocated})`}
               </span>
             </Button>
           )}
@@ -313,10 +338,14 @@ export function FtthMapContainer({
           <div className="flex justify-between items-center font-mono">
             <span>Geocodificando: {geocodingProgress.lastAddress}</span>
             <span className="font-bold">
-              {geocodingProgress.current} / {geocodingProgress.total} ({Math.round((geocodingProgress.current / geocodingProgress.total) * 100)}%)
+              {geocodingProgress.current} / {geocodingProgress.total} (
+              {Math.round((geocodingProgress.current / geocodingProgress.total) * 100)}%)
             </span>
           </div>
-          <Progress value={(geocodingProgress.current / geocodingProgress.total) * 100} className="h-2" />
+          <Progress
+            value={(geocodingProgress.current / geocodingProgress.total) * 100}
+            className="h-2"
+          />
         </div>
       )}
 

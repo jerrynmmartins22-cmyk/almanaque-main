@@ -82,7 +82,9 @@ export function MapFiltersSheet({
 
           {/* BUSCA POR TEXTO (NOME / PPPOE / NÚMERO) */}
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Busca Rápida</label>
+            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              Busca Rápida
+            </label>
             <div className="relative">
               <Search className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <Input
@@ -96,7 +98,9 @@ export function MapFiltersSheet({
 
           {/* FILTRO POR RUA */}
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Rua</label>
+            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              Rua
+            </label>
             <select
               value={filter.selectedStreet}
               onChange={(e) => onChangeFilter({ selectedStreet: e.target.value })}
@@ -114,7 +118,9 @@ export function MapFiltersSheet({
           {/* FILTRO POR BAIRRO */}
           {neighborhoodsList.length > 0 && (
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Bairro</label>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                Bairro
+              </label>
               <select
                 value={filter.selectedNeighborhood}
                 onChange={(e) => onChangeFilter({ selectedNeighborhood: e.target.value })}
@@ -133,7 +139,9 @@ export function MapFiltersSheet({
           {/* FILTRO POR CTO */}
           {ctosList.length > 0 && (
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">CTO</label>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                CTO
+              </label>
               <select
                 value={filter.selectedCto}
                 onChange={(e) => onChangeFilter({ selectedCto: e.target.value })}
@@ -151,7 +159,9 @@ export function MapFiltersSheet({
 
           {/* FILTRO POR STATUS */}
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status da Conexão</label>
+            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              Status da Conexão
+            </label>
             <div className="grid grid-cols-2 gap-1.5">
               {[
                 { value: "ALL", label: "Todos" },
@@ -162,7 +172,9 @@ export function MapFiltersSheet({
                 <button
                   key={item.value}
                   type="button"
-                  onClick={() => onChangeFilter({ statusFilter: item.value as any })}
+                  onClick={() =>
+                    onChangeFilter({ statusFilter: item.value as MapFilterState["statusFilter"] })
+                  }
                   className={`h-8 rounded-lg text-[11px] font-bold border transition-all ${
                     filter.statusFilter === item.value
                       ? "bg-emerald-500 text-slate-950 border-emerald-400"
@@ -177,7 +189,9 @@ export function MapFiltersSheet({
 
           {/* FILTRO POR SINAL ÓPTICO */}
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Sinal Óptico</label>
+            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              Sinal Óptico
+            </label>
             <div className="grid grid-cols-3 gap-1">
               {[
                 { value: "ALL", label: "Todos" },
@@ -190,7 +204,9 @@ export function MapFiltersSheet({
                 <button
                   key={item.value}
                   type="button"
-                  onClick={() => onChangeFilter({ signalFilter: item.value as any })}
+                  onClick={() =>
+                    onChangeFilter({ signalFilter: item.value as MapFilterState["signalFilter"] })
+                  }
                   className={`h-7 rounded-lg text-[10px] font-bold border transition-all ${
                     filter.signalFilter === item.value
                       ? "bg-sky-500 text-slate-950 border-sky-400"

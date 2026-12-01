@@ -1,8 +1,20 @@
 import type { ClientData, OnuStatus } from "./olt";
 
-export type SignalCategory = "EXCELLENT" | "NORMAL" | "WARNING" | "CRITICAL" | "OVERLOAD" | "LOS" | "UNKNOWN";
+export type SignalCategory =
+  | "EXCELLENT"
+  | "NORMAL"
+  | "WARNING"
+  | "CRITICAL"
+  | "OVERLOAD"
+  | "LOS"
+  | "UNKNOWN";
 
-export type MapTileLayerType = "google-streets" | "google-hybrid" | "osm" | "carto-dark" | "carto-light";
+export type MapTileLayerType =
+  | "google-streets"
+  | "google-hybrid"
+  | "osm"
+  | "carto-dark"
+  | "carto-light";
 
 export type StreetGeometryStatus = "idle" | "loading" | "found" | "not_found";
 

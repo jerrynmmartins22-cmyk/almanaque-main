@@ -1,15 +1,15 @@
 import type { ClientData } from "@/types/olt";
 import { groupClientsByAddressPoint, extractBaseNumber } from "@/utils/street-normalizer";
 
-export type FaultType = 
-  | "CABLE_CUT" 
-  | "MACROBEND" 
-  | "SPLITTER_DEFECT" 
-  | "ISOLATED_DROP" 
-  | "LASER_ANOMALY" 
+export type FaultType =
+  | "CABLE_CUT"
+  | "MACROBEND"
+  | "SPLITTER_DEFECT"
+  | "ISOLATED_DROP"
+  | "LASER_ANOMALY"
   | "BUILDING_INTERNAL_FAULT"
   | "BUILDING_GENERAL_FAULT"
-  | "LOS" 
+  | "LOS"
   | "NORMAL";
 
 export type FaultSeverity = "critical" | "warning" | "info" | "ok";
@@ -122,48 +122,56 @@ export function diagnoseStreetFaults(clients: ClientData[]): StreetDiagnostic[] 
   });
 
   if (criticalList.length >= 3) {
-    const avgCritRx = criticalList.reduce((acc, c) => acc + (c.onuRxPower || c.oltReceivePower || 0), 0) / criticalList.length;
+    const avgCritRx =
+      criticalList.reduce((acc, c) => acc + (c.onuRxPower || c.oltReceivePower || 0), 0) /
+      criticalList.length;
     diagnostics.push({
       type: "SPLITTER_DEFECT",
       severity: "critical",
       title: "Atenuação em Bloco (Splitter / Caixa CTO)",
       summary: `${criticalList.length} casas com atenuação uniforme na mesma via`,
       details: `Vários clientes próximos estão atenuados com média de ${avgCritRx.toFixed(1)} dBm. Isso indica conector de entrada da CTO sujo, acoplador com folga ou splitter de segundo nível desbalanceado.`,
-      action: "Testar com Power Meter o conector de entrada da CTO no poste antes de mexer nos drops individuais dos clientes.",
+      action:
+        "Testar com Power Meter o conector de entrada da CTO no poste antes de mexer nos drops individuais dos clientes.",
     });
   }
 
   // 4. Detecção de Falhas em Prédios / Condomínios Multifamiliares
   const points = groupClientsByAddressPoint(clients);
-  points.filter((p) => p.isBuilding).forEach((building) => {
-    if (building.buildingStatus === "PARTIAL_DEFECT") {
-      diagnostics.push({
-        type: "BUILDING_INTERNAL_FAULT",
-        severity: "warning",
-        title: `Edifício nº ${building.displayNumber}: ${building.buildingDiagnostic?.title || "Defeito Interno"}`,
-        summary: `${building.criticalCount + building.offlineCount} de ${building.clients.length} aptos atenuados`,
-        details: building.buildingDiagnostic?.description || "",
-        action: building.buildingDiagnostic?.action || "",
-        span: {
-          fromNumber: building.displayNumber,
-          toNumber: building.displayNumber,
-        },
-      });
-    } else if (building.buildingStatus === "BUILDING_FAILURE" || building.buildingStatus === "ALL_OFFLINE") {
-      diagnostics.push({
-        type: "BUILDING_GENERAL_FAULT",
-        severity: "critical",
-        title: `Edifício nº ${building.displayNumber}: ${building.buildingDiagnostic?.title || "Falha Geral"}`,
-        summary: `Todos os ${building.clients.length} aptos sem luz/atenuados`,
-        details: building.buildingDiagnostic?.description || "",
-        action: building.buildingDiagnostic?.action || "",
-        span: {
-          fromNumber: building.displayNumber,
-          toNumber: building.displayNumber,
-        },
-      });
-    }
-  });
+  points
+    .filter((p) => p.isBuilding)
+    .forEach((building) => {
+      if (building.buildingStatus === "PARTIAL_DEFECT") {
+        diagnostics.push({
+          type: "BUILDING_INTERNAL_FAULT",
+          severity: "warning",
+          title: `Edifício nº ${building.displayNumber}: ${building.buildingDiagnostic?.title || "Defeito Interno"}`,
+          summary: `${building.criticalCount + building.offlineCount} de ${building.clients.length} aptos atenuados`,
+          details: building.buildingDiagnostic?.description || "",
+          action: building.buildingDiagnostic?.action || "",
+          span: {
+            fromNumber: building.displayNumber,
+            toNumber: building.displayNumber,
+          },
+        });
+      } else if (
+        building.buildingStatus === "BUILDING_FAILURE" ||
+        building.buildingStatus === "ALL_OFFLINE"
+      ) {
+        diagnostics.push({
+          type: "BUILDING_GENERAL_FAULT",
+          severity: "critical",
+          title: `Edifício nº ${building.displayNumber}: ${building.buildingDiagnostic?.title || "Falha Geral"}`,
+          summary: `Todos os ${building.clients.length} aptos sem luz/atenuados`,
+          details: building.buildingDiagnostic?.description || "",
+          action: building.buildingDiagnostic?.action || "",
+          span: {
+            fromNumber: building.displayNumber,
+            toNumber: building.displayNumber,
+          },
+        });
+      }
+    });
 
   // 5. Se a rua for 100% saudável
   if (diagnostics.length === 0 && total >= 2) {
@@ -178,7 +186,8 @@ export function diagnoseStreetFaults(clients: ClientData[]): StreetDiagnostic[] 
         severity: "ok",
         title: "Trecho Óptico Estável e Balanceado",
         summary: "Todos os clientes com sinal ideal",
-        details: "Nenhum degrau ou atenuação detectada nesta via. O cabeamento e as caixas estão íntegros.",
+        details:
+          "Nenhum degrau ou atenuação detectada nesta via. O cabeamento e as caixas estão íntegros.",
         action: "Nenhuma intervenção necessária neste trecho.",
       });
     }
@@ -192,7 +201,7 @@ export function diagnoseStreetFaults(clients: ClientData[]): StreetDiagnostic[] 
  */
 export function diagnoseClientFault(
   client: ClientData,
-  allStreetClients: ClientData[]
+  allStreetClients: ClientData[],
 ): ClientDiagnostic {
   const rx = client.onuRxPower || client.oltReceivePower || 0;
   const isOffline = rx === 0 || client.status !== "ON LINE";
@@ -209,20 +218,26 @@ export function diagnoseClientFault(
   }
 
   // 2. Anomalia de Laser da ONU (Tx anormal ou Bias alto)
-  if ((client.onuTxPower !== 0 && (client.onuTxPower < 1.0 || client.onuTxPower > 5.0)) || client.biasCurrent > 35) {
+  if (
+    (client.onuTxPower !== 0 && (client.onuTxPower < 1.0 || client.onuTxPower > 5.0)) ||
+    client.biasCurrent > 35
+  ) {
     return {
       type: "LASER_ANOMALY",
       severity: "warning",
       title: "Laser da ONU Sobrecarregado / Degradado",
       explanation: `Potência de envio da ONU fora dos parâmetros ideais (Tx: ${client.onuTxPower.toFixed(2)} dBm, Corrente de Bias: ${client.biasCurrent} mA).`,
-      action: "Substituir a fonte de alimentação da ONU ou o equipamento do cliente antes que queime por completo.",
+      action:
+        "Substituir a fonte de alimentação da ONU ou o equipamento do cliente antes que queime por completo.",
     };
   }
 
   // 3. Atenuação Crítica Isolada (Problema exclusivo do cliente)
   if (rx < -26.9) {
     // Verificar vizinhos imediatos na rua
-    const sorted = [...allStreetClients].sort((a, b) => (parseInt(a.number) || 0) - (parseInt(b.number) || 0));
+    const sorted = [...allStreetClients].sort(
+      (a, b) => (parseInt(a.number) || 0) - (parseInt(b.number) || 0),
+    );
     const idx = sorted.findIndex((c) => c.id === client.id);
     const neighbors = [sorted[idx - 1], sorted[idx + 1]].filter(Boolean);
     const healthyNeighbors = neighbors.filter((n) => {
@@ -231,13 +246,16 @@ export function diagnoseClientFault(
     });
 
     if (healthyNeighbors.length > 0) {
-      const avgNeighbor = healthyNeighbors.reduce((acc, n) => acc + (n.onuRxPower || n.oltReceivePower || 0), 0) / healthyNeighbors.length;
+      const avgNeighbor =
+        healthyNeighbors.reduce((acc, n) => acc + (n.onuRxPower || n.oltReceivePower || 0), 0) /
+        healthyNeighbors.length;
       return {
         type: "ISOLATED_DROP",
         severity: "warning",
         title: "Defeito Pontual no Drop / Conector",
         explanation: `Os vizinhos mais próximos no poste estão com sinal normal (~${avgNeighbor.toFixed(1)} dBm). O cabo tronco está 100% íntegro.`,
-        action: "Limpar o conector SC/APC na porta da CTO, verificar se o acoplador está firme ou reclivar a ponta do drop do cliente.",
+        action:
+          "Limpar o conector SC/APC na porta da CTO, verificar se o acoplador está firme ou reclivar a ponta do drop do cliente.",
       };
     }
 

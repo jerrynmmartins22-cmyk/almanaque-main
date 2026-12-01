@@ -29,13 +29,30 @@ export function parseOltCliOutput(text: string): ParsedCliResult {
   // 1. Detectar Fabricante/Formato
   let vendor: OltCliVendor = "generic";
   const lowerText = text.toLowerCase();
-  if (lowerText.includes("display ont") || lowerText.includes("smartax") || lowerText.includes("rx optical power(dbm)")) {
+  if (
+    lowerText.includes("display ont") ||
+    lowerText.includes("smartax") ||
+    lowerText.includes("rx optical power(dbm)")
+  ) {
     vendor = "huawei";
-  } else if (lowerText.includes("an5516") || lowerText.includes("fiberhome") || lowerText.includes("show pon optical-power")) {
+  } else if (
+    lowerText.includes("an5516") ||
+    lowerText.includes("fiberhome") ||
+    lowerText.includes("show pon optical-power")
+  ) {
     vendor = "fiberhome";
-  } else if (lowerText.includes("c300") || lowerText.includes("c320") || lowerText.includes("gpon-olt") || lowerText.includes("onu-index")) {
+  } else if (
+    lowerText.includes("c300") ||
+    lowerText.includes("c320") ||
+    lowerText.includes("gpon-olt") ||
+    lowerText.includes("onu-index")
+  ) {
     vendor = "zte";
-  } else if (lowerText.includes("datacom") || lowerText.includes("dm4610") || lowerText.includes("show interface gpon")) {
+  } else if (
+    lowerText.includes("datacom") ||
+    lowerText.includes("dm4610") ||
+    lowerText.includes("show interface gpon")
+  ) {
     vendor = "datacom";
   }
 
@@ -51,7 +68,13 @@ export function parseOltCliOutput(text: string): ParsedCliResult {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
-    if (!line || line.startsWith("-") || line.startsWith("=") || line.startsWith("ONT") || line.startsWith("Index")) {
+    if (
+      !line ||
+      line.startsWith("-") ||
+      line.startsWith("=") ||
+      line.startsWith("ONT") ||
+      line.startsWith("Index")
+    ) {
       continue;
     }
 
@@ -116,7 +139,9 @@ export function parseOltCliOutput(text: string): ParsedCliResult {
     }
 
     // ZTE (gpon-olt_1/1/1:1  -20.8 dBm  2.1 dBm  -20.1 dBm  1400m)
-    const zteMatch = line.match(/(?:gpon[\w\-_/]+:(\d+)|\b(\d+)\/(\d+)\/(\d+):(\d+))\s+([-\d.,]+)(?:\s*dBm)?\s+([-\d.,]+)(?:\s*dBm)?\s+([-\d.,]+)(?:\s*dBm)?(?:\s+(\d+)(?:m)?)?/i);
+    const zteMatch = line.match(
+      /(?:gpon[\w\-_/]+:(\d+)|\b(\d+)\/(\d+)\/(\d+):(\d+))\s+([-\d.,]+)(?:\s*dBm)?\s+([-\d.,]+)(?:\s*dBm)?\s+([-\d.,]+)(?:\s*dBm)?(?:\s+(\d+)(?:m)?)?/i,
+    );
     if (zteMatch) {
       const onuNumber = parseInt(zteMatch[1] || zteMatch[5], 10);
       const rx = num(zteMatch[6]);

@@ -1,10 +1,4 @@
-import {
-  Copy,
-  ExternalLink,
-  Home,
-  Ruler,
-  TrendingDown,
-} from "lucide-react";
+import { Copy, ExternalLink, Home, Ruler, TrendingDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { ClientData } from "@/types/olt";
@@ -93,9 +87,7 @@ export function FieldUnitCard({
     ? client.reference || `Unidade / ONU #${client.onuNumber}`
     : `Nº ${client.number || "S/N"} · ${client.clientName || "Sem nome"}`;
 
-  const secondaryInfo = isBuildingUnit
-    ? client.clientName || "Assinante"
-    : client.reference || "";
+  const secondaryInfo = isBuildingUnit ? client.clientName || "Assinante" : client.reference || "";
 
   return (
     <div
@@ -131,19 +123,11 @@ export function FieldUnitCard({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span
-            className={cn(
-              "text-[15px] font-mono font-bold tabular-nums",
-              rxTextColor,
-            )}
-          >
+          <span className={cn("text-[15px] font-mono font-bold tabular-nums", rxTextColor)}>
             {rx !== 0 ? `${rx.toFixed(2)} dBm` : "—"}
           </span>
           <span
-            className={cn(
-              "px-2 py-0.5 rounded-full text-xs font-medium border",
-              statusBadge.cls,
-            )}
+            className={cn("px-2 py-0.5 rounded-full text-xs font-medium border", statusBadge.cls)}
           >
             {statusBadge.label}
           </span>
@@ -164,12 +148,7 @@ export function FieldUnitCard({
                 {secondaryInfo}
               </span>
             )}
-            <span
-              className={cn(
-                "font-mono",
-                sunMode ? "text-slate-600" : "text-slate-400",
-              )}
-            >
+            <span className={cn("font-mono", sunMode ? "text-slate-600" : "text-slate-400")}>
               ONU #{client.onuNumber || "?"}
             </span>
             {client.distance != null && client.distance > 0 && (

@@ -56,7 +56,9 @@ export function saveStoredSupabaseConfig(url: string, anonKey: string) {
     throw new Error("A URL do Supabase deve ser um endereço HTTPS válido.");
   }
   if (isForbiddenSecretKey(trimmedKey)) {
-    throw new Error("Chaves secretas (sb_secret_ / service_role) não podem ser salvas no navegador.");
+    throw new Error(
+      "Chaves secretas (sb_secret_ / service_role) não podem ser salvas no navegador.",
+    );
   }
 
   localStorage.setItem(STORAGE_URL_KEY, trimmedUrl);
@@ -82,9 +84,7 @@ export function getSupabaseConfigProblem(): SupabaseConfigProblem | null {
 
   const rawEnvKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
   const rawLocalKey =
-    typeof window !== "undefined"
-      ? (localStorage.getItem(STORAGE_ANON_KEY) || "").trim()
-      : "";
+    typeof window !== "undefined" ? (localStorage.getItem(STORAGE_ANON_KEY) || "").trim() : "";
 
   if (isForbiddenSecretKey(rawEnvKey) || isForbiddenSecretKey(rawLocalKey)) {
     return "secret-key";
@@ -92,9 +92,7 @@ export function getSupabaseConfigProblem(): SupabaseConfigProblem | null {
 
   const rawEnvUrl = (import.meta.env.VITE_SUPABASE_URL || "").trim();
   const rawLocalUrl =
-    typeof window !== "undefined"
-      ? (localStorage.getItem(STORAGE_URL_KEY) || "").trim()
-      : "";
+    typeof window !== "undefined" ? (localStorage.getItem(STORAGE_URL_KEY) || "").trim() : "";
 
   if (
     (rawEnvUrl && !isValidHttpsUrl(rawEnvUrl)) ||

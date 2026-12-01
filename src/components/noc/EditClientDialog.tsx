@@ -56,9 +56,9 @@ export function EditClientDialog({ open, onOpenChange, client, onSave }: Props) 
               <Label className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider font-bold">
                 <User className="h-3 w-3" /> Nome
               </Label>
-              <Input 
-                value={formData.clientName || ""} 
-                onChange={e => setFormData({ ...formData, clientName: e.target.value })}
+              <Input
+                value={formData.clientName || ""}
+                onChange={(e) => setFormData({ ...formData, clientName: e.target.value })}
                 placeholder="Nome do cliente"
                 className="h-9"
               />
@@ -67,9 +67,9 @@ export function EditClientDialog({ open, onOpenChange, client, onSave }: Props) 
               <Label className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider font-bold">
                 <Hash className="h-3 w-3" /> COD
               </Label>
-              <Input 
-                value={formData.serviceCode || ""} 
-                onChange={e => setFormData({ ...formData, serviceCode: e.target.value })}
+              <Input
+                value={formData.serviceCode || ""}
+                onChange={(e) => setFormData({ ...formData, serviceCode: e.target.value })}
                 placeholder="70390"
                 className="h-9"
               />
@@ -80,9 +80,9 @@ export function EditClientDialog({ open, onOpenChange, client, onSave }: Props) 
             <Label className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider font-bold">
               <Globe className="h-3 w-3" /> PPPoE
             </Label>
-            <Input 
-              value={formData.ppoe || ""} 
-              onChange={e => setFormData({ ...formData, ppoe: e.target.value })}
+            <Input
+              value={formData.ppoe || ""}
+              onChange={(e) => setFormData({ ...formData, ppoe: e.target.value })}
               placeholder="exemplo@isp.com.br"
               className="h-9 font-mono"
             />
@@ -93,9 +93,9 @@ export function EditClientDialog({ open, onOpenChange, client, onSave }: Props) 
               <Label className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider font-bold">
                 <MapPin className="h-3 w-3" /> Rua / Avenida
               </Label>
-              <Input 
-                value={formData.street || ""} 
-                onChange={e => setFormData({ ...formData, street: e.target.value })}
+              <Input
+                value={formData.street || ""}
+                onChange={(e) => setFormData({ ...formData, street: e.target.value })}
                 placeholder="Nome da rua"
                 className="h-9"
               />
@@ -104,9 +104,9 @@ export function EditClientDialog({ open, onOpenChange, client, onSave }: Props) 
               <Label className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider font-bold">
                 <Home className="h-3 w-3" /> Nº
               </Label>
-              <Input 
-                value={formData.number || ""} 
-                onChange={e => setFormData({ ...formData, number: e.target.value })}
+              <Input
+                value={formData.number || ""}
+                onChange={(e) => setFormData({ ...formData, number: e.target.value })}
                 placeholder="123"
                 className="h-9"
               />
@@ -117,9 +117,9 @@ export function EditClientDialog({ open, onOpenChange, client, onSave }: Props) 
             <Label className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider font-bold">
               <MapPin className="h-3 w-3" /> Bairro
             </Label>
-            <Input 
-              value={formData.neighborhood || ""} 
-              onChange={e => setFormData({ ...formData, neighborhood: e.target.value })}
+            <Input
+              value={formData.neighborhood || ""}
+              onChange={(e) => setFormData({ ...formData, neighborhood: e.target.value })}
               placeholder="Centro"
               className="h-9"
             />
@@ -129,9 +129,9 @@ export function EditClientDialog({ open, onOpenChange, client, onSave }: Props) 
             <Label className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider font-bold">
               <Info className="h-3 w-3" /> Referência
             </Label>
-            <Input 
-              value={formData.reference || ""} 
-              onChange={e => setFormData({ ...formData, reference: e.target.value })}
+            <Input
+              value={formData.reference || ""}
+              onChange={(e) => setFormData({ ...formData, reference: e.target.value })}
               placeholder="Apto 201..."
               className="h-9"
             />
@@ -139,7 +139,9 @@ export function EditClientDialog({ open, onOpenChange, client, onSave }: Props) 
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
           <Button onClick={handleSave}>Salvar Alterações</Button>
         </DialogFooter>
       </DialogContent>

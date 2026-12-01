@@ -1,17 +1,45 @@
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Search } from "lucide-react";
 
- export type StatusFilter = "ALL" | "ON LINE" | "DYINGGASP" | "LINK LOSS" | "S" | "A" | "B" | "C" | "D";
+export type StatusFilter =
+  | "ALL"
+  | "ON LINE"
+  | "DYINGGASP"
+  | "LINK LOSS"
+  | "S"
+  | "A"
+  | "B"
+  | "C"
+  | "D";
 export type SignalFilter = "ALL" | "good" | "warning" | "critical" | "offline";
-export type SortKey = "onu" | "signal-best" | "signal-worst" | "bias" | "temp" | "status" | "name" | "address";
+export type SortKey =
+  | "onu"
+  | "signal-best"
+  | "signal-worst"
+  | "bias"
+  | "temp"
+  | "status"
+  | "name"
+  | "address";
 
 interface Props {
-  query: string; setQuery: (s: string) => void;
-  street: string; setStreet: (s: string) => void;
-  status: StatusFilter; setStatus: (s: StatusFilter) => void;
-  signal: SignalFilter; setSignal: (s: SignalFilter) => void;
-  sort: SortKey; setSort: (s: SortKey) => void;
+  query: string;
+  setQuery: (s: string) => void;
+  street: string;
+  setStreet: (s: string) => void;
+  status: StatusFilter;
+  setStatus: (s: StatusFilter) => void;
+  signal: SignalFilter;
+  setSignal: (s: SignalFilter) => void;
+  sort: SortKey;
+  setSort: (s: SortKey) => void;
 }
 
 export function FiltersBar(p: Props) {
@@ -38,12 +66,12 @@ export function FiltersBar(p: Props) {
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="ALL">Todos status</SelectItem>
-           <SelectItem value="ON LINE">Online</SelectItem>
-           <SelectItem value="S">Tier S (Premium)</SelectItem>
-           <SelectItem value="A">Tier A (Excelente)</SelectItem>
-           <SelectItem value="B">Tier B (Boa)</SelectItem>
-           <SelectItem value="C">Tier C (Atenção)</SelectItem>
-           <SelectItem value="D">Tier D (Crítica)</SelectItem>
+          <SelectItem value="ON LINE">Online</SelectItem>
+          <SelectItem value="S">Tier S (Premium)</SelectItem>
+          <SelectItem value="A">Tier A (Excelente)</SelectItem>
+          <SelectItem value="B">Tier B (Boa)</SelectItem>
+          <SelectItem value="C">Tier C (Atenção)</SelectItem>
+          <SelectItem value="D">Tier D (Crítica)</SelectItem>
           <SelectItem value="DYINGGASP">Dying Gasp</SelectItem>
           <SelectItem value="LINK LOSS">Link Loss</SelectItem>
         </SelectContent>

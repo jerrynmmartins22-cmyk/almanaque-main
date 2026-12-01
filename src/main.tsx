@@ -1,7 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { getRouter } from "./router";
+import { registerServiceWorker } from "./lib/pwa";
 import "./styles.css";
 
 const router = getRouter();
@@ -18,16 +20,14 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
-// Registro resiliente do Service Worker para suporte PWA / Offline
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("/sw.js")
-      .then((reg) => {
-        console.log("Almanaque PWA Service Worker registrado com sucesso:", reg.scope);
-      })
-      .catch((err) => {
-        console.warn("Falha ao registrar Service Worker do Almanaque:", err);
-      });
+// Atualização do PWA: avisa quando há versão nova, em vez de trocar em silêncio
+// no meio do trabalho de campo.
+registerServiceWorker((update) => {
+  toast.info("Nova versão do Almanaque disponível.", {
+    duration: Number.POSITIVE_INFINITY,
+    action: {
+      label: "Atualizar",
+      onClick: () => update.reload(),
+    },
   });
-}
+});

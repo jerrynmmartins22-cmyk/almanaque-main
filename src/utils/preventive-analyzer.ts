@@ -42,7 +42,10 @@ export function getClientTrend(client: ClientData): ClientTrend {
       if (rx !== 0) {
         points.push({
           label: h.capturedAt
-            ? new Date(h.capturedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
+            ? new Date(h.capturedAt).toLocaleDateString("pt-BR", {
+                day: "2-digit",
+                month: "2-digit",
+              })
             : `#${idx + 1}`,
           rx,
         });
@@ -52,7 +55,10 @@ export function getClientTrend(client: ClientData): ClientTrend {
 
   // 2. Se não tem telemetryHistory suficiente, usa signalHistory do TOPSAPP (rxMedia vs rxPower)
   if (points.length < 2 && client.signalHistory) {
-    const parts = client.signalHistory.split("|").map((p) => parseFloat(p.trim())).filter((n) => !isNaN(n));
+    const parts = client.signalHistory
+      .split("|")
+      .map((p) => parseFloat(p.trim()))
+      .filter((n) => !isNaN(n));
     if (parts.length >= 4) {
       const [rxMedia, , rxPower] = parts;
       if (rxMedia !== 0 && rxPower !== 0) {
@@ -137,9 +143,11 @@ export function analyzePreventiveDegradation(clients: ClientData[]): PreventiveR
     totalWithHistory++;
 
     if (trend.isDegrading) {
-      let recommendation = "Inspecionar conector na CTO e curvatura no drop antes que o cliente fique sem sinal.";
+      let recommendation =
+        "Inspecionar conector na CTO e curvatura no drop antes que o cliente fique sem sinal.";
       if (trend.currentRx < -26.0) {
-        recommendation = "URGENTE: Próximo do limiar de desconexão. Realizar fusão ou troca de conector de campo.";
+        recommendation =
+          "URGENTE: Próximo do limiar de desconexão. Realizar fusão ou troca de conector de campo.";
       }
       degradedClients.push({
         client: c,

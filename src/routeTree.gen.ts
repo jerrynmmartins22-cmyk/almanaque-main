@@ -9,19 +9,14 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as CallcenterRouteImport } from './routes/callcenter'
-import { Route as DesignSystemRouteImport } from './routes/design-system'
 import { Route as TecnicoRouteImport } from './routes/tecnico'
+import { Route as DesignSystemRouteImport } from './routes/design-system'
+import { Route as CallcenterRouteImport } from './routes/callcenter'
+import { Route as IndexRouteImport } from './routes/index'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CallcenterRoute = CallcenterRouteImport.update({
-  id: '/callcenter',
-  path: '/callcenter',
+const TecnicoRoute = TecnicoRouteImport.update({
+  id: '/tecnico',
+  path: '/tecnico',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DesignSystemRoute = DesignSystemRouteImport.update({
@@ -29,9 +24,14 @@ const DesignSystemRoute = DesignSystemRouteImport.update({
   path: '/design-system',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TecnicoRoute = TecnicoRouteImport.update({
-  id: '/tecnico',
-  path: '/tecnico',
+const CallcenterRoute = CallcenterRouteImport.update({
+  id: '/callcenter',
+  path: '/callcenter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -71,18 +71,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/callcenter': {
-      id: '/callcenter'
-      path: '/callcenter'
-      fullPath: '/callcenter'
-      preLoaderRoute: typeof CallcenterRouteImport
+    '/tecnico': {
+      id: '/tecnico'
+      path: '/tecnico'
+      fullPath: '/tecnico'
+      preLoaderRoute: typeof TecnicoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/design-system': {
@@ -92,11 +85,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DesignSystemRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tecnico': {
-      id: '/tecnico'
-      path: '/tecnico'
-      fullPath: '/tecnico'
-      preLoaderRoute: typeof TecnicoRouteImport
+    '/callcenter': {
+      id: '/callcenter'
+      path: '/callcenter'
+      fullPath: '/callcenter'
+      preLoaderRoute: typeof CallcenterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
   }

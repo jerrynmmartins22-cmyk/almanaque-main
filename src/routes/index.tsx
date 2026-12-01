@@ -59,19 +59,19 @@ import {
   formatStreetForDisplay,
   clusterItemsByStreet,
   groupClientsByAddressPoint,
-  type AddressPoint
+  type AddressPoint,
 } from "@/utils/street-normalizer";
 import {
   diagnoseStreetFaults,
   diagnoseClientFault,
   type StreetDiagnostic,
-  type ClientDiagnostic
+  type ClientDiagnostic,
 } from "@/utils/fault-diagnostics";
 import {
   analyzePreventiveDegradation,
   getClientTrend,
   type PreventiveReport,
-  type ClientTrend
+  type ClientTrend,
 } from "@/utils/preventive-analyzer";
 import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
 import { WorkGroupPanel } from "@/components/noc/WorkGroupPanel";
@@ -86,20 +86,26 @@ import type { City, Analysis, ClientData } from "@/types/olt";
 
 export const Route = createFileRoute("/")({ component: TecnicoView });
 
-type ViewMode = "STREETS" | "CASCADE" | "TOPOLOGY" | "MAP" | "PREVENTIVE" | "CRITICAL" | "WORKGROUPS";
-export type FiberFilter = "ALL" | "LOS" | "CRITICAL" | "WARNING" | "HEALTHY" | "STEP_DROP" | "PREVENTIVE";
+type ViewMode =
+  | "STREETS"
+  | "CASCADE"
+  | "TOPOLOGY"
+  | "MAP"
+  | "PREVENTIVE"
+  | "CRITICAL"
+  | "WORKGROUPS";
+export type FiberFilter =
+  | "ALL"
+  | "LOS"
+  | "CRITICAL"
+  | "WARNING"
+  | "HEALTHY"
+  | "STEP_DROP"
+  | "PREVENTIVE";
 
 export function TecnicoView() {
-  const {
-    cities,
-    analyses,
-    setAnalyses,
-    loading,
-    syncing,
-    lastSync,
-    isOnline,
-    syncNow,
-  } = useNocData({ enableNetworkToasts: true });
+  const { cities, analyses, setAnalyses, loading, syncing, lastSync, isOnline, syncNow } =
+    useNocData({ enableNetworkToasts: true });
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
 
   // Seleção de infraestrutura
@@ -140,7 +146,12 @@ export function TecnicoView() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const handleSelectGlobalResult = (cityId: string, oltId: string, portId: string, street?: string) => {
+  const handleSelectGlobalResult = (
+    cityId: string,
+    oltId: string,
+    portId: string,
+    street?: string,
+  ) => {
     if (cityId) setSelectedCityId(cityId);
     if (oltId) setSelectedOltId(oltId);
     if (portId) setSelectedPortId(portId);
@@ -208,7 +219,10 @@ export function TecnicoView() {
       const hierarchyOlt = (cities || [])
         .flatMap((c) => c?.pops || [])
         .flatMap((p) => p?.olts || [])
-        .find((o) => o?.name?.toLowerCase() === currentOlt.name?.toLowerCase() || o?.id === currentOlt.id);
+        .find(
+          (o) =>
+            o?.name?.toLowerCase() === currentOlt.name?.toLowerCase() || o?.id === currentOlt.id,
+        );
 
       if (hierarchyOlt && hierarchyOlt.boards) {
         hierarchyOlt.boards.forEach((board) => {
@@ -230,7 +244,8 @@ export function TecnicoView() {
 
     (analyses || []).forEach((a) => {
       if (!a) return;
-      const matchesOlt = !currentOlt || !a.oltName || a.oltName.toLowerCase() === currentOlt.name?.toLowerCase();
+      const matchesOlt =
+        !currentOlt || !a.oltName || a.oltName.toLowerCase() === currentOlt.name?.toLowerCase();
       if (matchesOlt) {
         const key = `s${a.slot}-p${a.pon}`;
         if (!addedKeys.has(key)) {
@@ -251,10 +266,14 @@ export function TecnicoView() {
   // Análise ativa selecionada
   const activeAnalysis = useMemo(() => {
     if (selectedPortId) {
-      const found = (analyses || []).find((a) => a?.portId === selectedPortId || a?.id === selectedPortId);
+      const found = (analyses || []).find(
+        (a) => a?.portId === selectedPortId || a?.id === selectedPortId,
+      );
       if (found) return found;
     }
-    const withClients = availablePorts.find((p) => p.analysis && (p.analysis.clients?.length || 0) > 0);
+    const withClients = availablePorts.find(
+      (p) => p.analysis && (p.analysis.clients?.length || 0) > 0,
+    );
     return withClients?.analysis || availablePorts[0]?.analysis || analyses?.[0] || null;
   }, [selectedPortId, availablePorts, analyses]);
 
@@ -266,7 +285,8 @@ export function TecnicoView() {
 
   // Estatísticas de Atenuação da PON
   const stats = useMemo(() => {
-    if (!activeAnalysis) return { total: 0, good: 0, warning: 0, critical: 0, offline: 0, avgRx: 0 };
+    if (!activeAnalysis)
+      return { total: 0, good: 0, warning: 0, critical: 0, offline: 0, avgRx: 0 };
     const clients = activeAnalysis.clients || [];
     const total = clients.length;
     let sumRx = 0;
@@ -331,7 +351,9 @@ export function TecnicoView() {
         const rx = c.onuRxPower || c.oltReceivePower || 0;
         return rx !== 0 && rx >= -23;
       }).length;
-      const offlineCount = list.filter((c) => c.status !== "ON LINE" || (c.onuRxPower === 0 && c.oltReceivePower === 0)).length;
+      const offlineCount = list.filter(
+        (c) => c.status !== "ON LINE" || (c.onuRxPower === 0 && c.oltReceivePower === 0),
+      ).length;
 
       // Agrupamento por pontos de endereço físicos (Casas vs Prédios/Condomínios)
       const addressPoints = groupClientsByAddressPoint(list);
@@ -358,10 +380,13 @@ export function TecnicoView() {
       const diagnostics = diagnoseStreetFaults(list);
 
       // Metragem e vão óptico da rua calculados pela OLT
-      const distances = list.map((c) => c.distance).filter((d): d is number => typeof d === "number" && d > 0);
+      const distances = list
+        .map((c) => c.distance)
+        .filter((d): d is number => typeof d === "number" && d > 0);
       const minDistance = distances.length > 0 ? Math.min(...distances) : null;
       const maxDistance = distances.length > 0 ? Math.max(...distances) : null;
-      const distanceSpan = minDistance != null && maxDistance != null ? (maxDistance - minDistance) : null;
+      const distanceSpan =
+        minDistance != null && maxDistance != null ? maxDistance - minDistance : null;
 
       return {
         street: cluster.displayStreet,
@@ -436,7 +461,8 @@ export function TecnicoView() {
   // 4. ANÁLISE PREVENTIVA DE DEGRADAÇÃO TEMPORAL
   // =========================================================================
   const preventiveReport: PreventiveReport = useMemo(() => {
-    if (!activeAnalysis) return { degradedClients: [], improvedClients: [], stableCount: 0, totalWithHistory: 0 };
+    if (!activeAnalysis)
+      return { degradedClients: [], improvedClients: [], stableCount: 0, totalWithHistory: 0 };
     return analyzePreventiveDegradation(activeAnalysis.clients || []);
   }, [activeAnalysis]);
 
@@ -467,15 +493,21 @@ export function TecnicoView() {
 
   const openMaps = (c: ClientData) => {
     const query = `${c.street || ""}, ${c.number || ""}, ${c.neighborhood || ""}, ${currentCity?.name || ""}`;
-    window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`, "_blank");
+    window.open(
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+      "_blank",
+    );
   };
 
   const openStreetMaps = (street: string, neighborhood?: string) => {
     const query = `${street}, ${neighborhood || ""}, ${currentCity?.name || ""}`;
-    window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`, "_blank");
+    window.open(
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+      "_blank",
+    );
   };
 
-  const shareStreetAlert = (group: typeof streetGroups[0]) => {
+  const shareStreetAlert = (group: (typeof streetGroups)[0]) => {
     const cityName = currentCity?.name || "Rede";
     const oltName = currentOlt?.name || activeAnalysis?.oltName || "OLT";
     const ponNum = activeAnalysis?.pon || "?";
@@ -535,50 +567,83 @@ export function TecnicoView() {
   };
 
   return (
-    <div className={`min-h-screen flex flex-col antialiased transition-colors ${sunMode ? "sun-mode bg-slate-100 text-slate-950" : "bg-slate-950 text-slate-100"}`}>
+    <div
+      className={`min-h-screen flex flex-col antialiased transition-colors ${sunMode ? "sun-mode bg-slate-100 text-slate-950" : "bg-slate-950 text-slate-100"}`}
+    >
       <Toaster richColors position="top-center" theme={sunMode ? "light" : "dark"} />
 
       {/* HEADER DE CAMPO - FOCADO EM ESTRUTURA */}
       {/* HEADER FIXO - ERGONÔMICO PARA CAMPO */}
-      <header className={`sticky top-0 z-40 backdrop-blur-md border-b px-3 sm:px-4 py-2.5 shadow-md ${sunMode ? "bg-white/95 border-slate-300" : "bg-slate-900/95 border-slate-800"}`}>
+      <header
+        className={`sticky top-0 z-40 backdrop-blur-md border-b px-3 sm:px-4 py-2.5 shadow-md ${sunMode ? "bg-white/95 border-slate-300" : "bg-slate-900/95 border-slate-800"}`}
+      >
         <div className="flex items-center justify-between gap-3 max-w-7xl mx-auto w-full">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className={`h-10 w-10 rounded-xl flex items-center justify-center font-bold shrink-0 border shadow-sm ${
-              sunMode ? "bg-emerald-100 text-emerald-800 border-emerald-300" : "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-            }`}>
+            <div
+              className={`h-10 w-10 rounded-xl flex items-center justify-center font-bold shrink-0 border shadow-sm ${
+                sunMode
+                  ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                  : "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+              }`}
+            >
               <TrendingDown className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className={`text-sm sm:text-base font-extrabold tracking-tight truncate ${sunMode ? "text-slate-950" : "text-white"}`}>
+                <h1
+                  className={`text-sm sm:text-base font-extrabold tracking-tight truncate ${sunMode ? "text-slate-950" : "text-white"}`}
+                >
                   Almanaque FTTH
                 </h1>
-                <Badge variant="outline" className={`text-[10px] px-1.5 py-0 font-mono font-bold ${
-                  sunMode ? "border-slate-400 bg-slate-200 text-slate-900" : "border-emerald-500/40 text-emerald-300 bg-emerald-950/40"
-                }`}>
+                <Badge
+                  variant="outline"
+                  className={`text-[10px] px-1.5 py-0 font-mono font-bold ${
+                    sunMode
+                      ? "border-slate-400 bg-slate-200 text-slate-900"
+                      : "border-emerald-500/40 text-emerald-300 bg-emerald-950/40"
+                  }`}
+                >
                   CAMPO
                 </Badge>
                 {isOnline ? (
-                  <Badge variant="outline" className={`text-[10px] px-2 py-0 font-mono flex items-center gap-1.5 ${
-                    sunMode ? "border-emerald-600 text-emerald-800 bg-emerald-100" : "border-emerald-500/40 text-emerald-300 bg-emerald-950/40"
-                  }`}>
+                  <Badge
+                    variant="outline"
+                    className={`text-[10px] px-2 py-0 font-mono flex items-center gap-1.5 ${
+                      sunMode
+                        ? "border-emerald-600 text-emerald-800 bg-emerald-100"
+                        : "border-emerald-500/40 text-emerald-300 bg-emerald-950/40"
+                    }`}
+                  >
                     <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                     ONLINE
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-[10px] px-2 py-0 border-amber-500 text-amber-900 font-mono flex items-center gap-1.5 bg-amber-100 font-bold">
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] px-2 py-0 border-amber-500 text-amber-900 font-mono flex items-center gap-1.5 bg-amber-100 font-bold"
+                  >
                     <WifiOff className="h-3 w-3 text-amber-600" />
                     OFFLINE
                   </Badge>
                 )}
               </div>
-              <p className={`text-xs font-mono mt-0.5 truncate ${sunMode ? "text-slate-700 font-semibold" : "text-slate-300"}`}>
+              <p
+                className={`text-xs font-mono mt-0.5 truncate ${sunMode ? "text-slate-700 font-semibold" : "text-slate-300"}`}
+              >
                 {syncing ? (
-                  <span className="text-emerald-500 animate-pulse font-medium">Sincronizando dados...</span>
+                  <span className="text-emerald-500 animate-pulse font-medium">
+                    Sincronizando dados...
+                  </span>
                 ) : !isOnline ? (
-                  <span className="text-amber-600 font-bold">Cache Local ({lastSync.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })})</span>
+                  <span className="text-amber-600 font-bold">
+                    Cache Local (
+                    {lastSync.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })})
+                  </span>
                 ) : (
-                  <span>Sincronizado: {lastSync.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span>
+                    Sincronizado:{" "}
+                    {lastSync.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                  </span>
                 )}
               </p>
             </div>
@@ -597,7 +662,11 @@ export function TecnicoView() {
               }`}
               title="Alternar Modo Sol (Contraste Máximo para Trabalho sob Luz Solar)"
             >
-              {sunMode ? <Sun className="h-4 w-4 fill-amber-500 text-slate-950" /> : <SunMedium className="h-4 w-4 text-amber-400" />}
+              {sunMode ? (
+                <Sun className="h-4 w-4 fill-amber-500 text-slate-950" />
+              ) : (
+                <SunMedium className="h-4 w-4 text-amber-400" />
+              )}
               <span className="hidden xs:inline">{sunMode ? "Modo Sol" : "Sol"}</span>
             </Button>
 
@@ -638,7 +707,10 @@ export function TecnicoView() {
       {!isOnline && (
         <div className="bg-amber-500/20 border-b border-amber-500/40 px-3 py-2 text-xs text-amber-200 text-center font-semibold flex items-center justify-center gap-2 shadow-sm">
           <WifiOff className="h-4 w-4 text-amber-400 shrink-0" />
-          <span><strong>Modo Offline Ativo:</strong> Visualizando topologia e rotas em cache no aparelho. Diagnóstico 100% funcional sem sinal celular.</span>
+          <span>
+            <strong>Modo Offline Ativo:</strong> Visualizando topologia e rotas em cache no
+            aparelho. Diagnóstico 100% funcional sem sinal celular.
+          </span>
         </div>
       )}
 
@@ -669,7 +741,9 @@ export function TecnicoView() {
                   sunMode ? "text-slate-700" : "text-slate-300"
                 }`}
               >
-                <span>S{activeAnalysis.slot}/P{activeAnalysis.pon}</span>
+                <span>
+                  S{activeAnalysis.slot}/P{activeAnalysis.pon}
+                </span>
                 <span>•</span>
                 <span>
                   Média:{" "}
@@ -842,7 +916,12 @@ export function TecnicoView() {
               {(
                 [
                   { id: "ALL", label: "Todos", count: stats.total, dot: "bg-slate-300" },
-                  { id: "HEALTHY", label: "Sinal Normal", count: stats.good, dot: "bg-emerald-400" },
+                  {
+                    id: "HEALTHY",
+                    label: "Sinal Normal",
+                    count: stats.good,
+                    dot: "bg-emerald-400",
+                  },
                   { id: "WARNING", label: "Atenção", count: stats.warning, dot: "bg-amber-400" },
                   { id: "CRITICAL", label: "Críticos", count: stats.critical, dot: "bg-rose-500" },
                   { id: "LOS", label: "Sem Luz", count: stats.offline, dot: "bg-slate-500" },
@@ -930,9 +1009,17 @@ export function TecnicoView() {
                   { id: "CASCADE", label: "Cascata CTO", icon: Split },
                   { id: "TOPOLOGY", label: "Diagrama Unifilar", icon: Layers },
                   { id: "MAP", label: "Mapa Operacional", icon: Compass },
-                  { id: "PREVENTIVE", label: `Preventivo (${preventiveReport.degradedClients.length})`, icon: TrendingDown },
-                   { id: "CRITICAL", label: `Críticos (${stats.critical + stats.offline})`, icon: ShieldAlert },
-                   { id: "WORKGROUPS", label: "Grupos de trabalho", icon: FolderKanban },
+                  {
+                    id: "PREVENTIVE",
+                    label: `Preventivo (${preventiveReport.degradedClients.length})`,
+                    icon: TrendingDown,
+                  },
+                  {
+                    id: "CRITICAL",
+                    label: `Críticos (${stats.critical + stats.offline})`,
+                    icon: ShieldAlert,
+                  },
+                  { id: "WORKGROUPS", label: "Grupos de trabalho", icon: FolderKanban },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -967,7 +1054,11 @@ export function TecnicoView() {
                     if (fiberFilter === "WARNING" && g.warningCount === 0) return false;
                     if (fiberFilter === "HEALTHY" && g.goodCount === 0) return false;
                     if (fiberFilter === "STEP_DROP" && !g.stepDropNotice) return false;
-                    if (fiberFilter === "PREVENTIVE" && !g.clients.some((c) => getClientTrend(c).isDegrading)) return false;
+                    if (
+                      fiberFilter === "PREVENTIVE" &&
+                      !g.clients.some((c) => getClientTrend(c).isDegrading)
+                    )
+                      return false;
 
                     if (!search.trim()) return true;
                     const q = search.toLowerCase();
@@ -1005,17 +1096,22 @@ export function TecnicoView() {
                                 className="text-xs px-2 py-0.5 border-indigo-500/50 text-indigo-300 bg-indigo-950/50 font-mono font-semibold flex items-center gap-1"
                               >
                                 <Building2 className="h-3 w-3 text-indigo-400" />
-                                {group.buildingCount === 1 ? "1 Prédio / Condomínio" : `${group.buildingCount} Prédios`}
+                                {group.buildingCount === 1
+                                  ? "1 Prédio / Condomínio"
+                                  : `${group.buildingCount} Prédios`}
                               </Badge>
                             )}
                           </div>
                           {group.neighborhood && (
                             <p className="text-xs text-slate-300 uppercase font-mono mt-1 pl-7 flex items-center gap-2 flex-wrap">
-                              <span className="font-semibold text-slate-200">{group.neighborhood} · {group.clients.length} casas na PON</span>
+                              <span className="font-semibold text-slate-200">
+                                {group.neighborhood} · {group.clients.length} casas na PON
+                              </span>
                               {group.minDistance != null && group.maxDistance != null && (
                                 <span className="text-sky-400 font-mono flex items-center gap-1 font-semibold">
                                   <Ruler className="h-3.5 w-3.5" />
-                                  {group.minDistance}m ~ {group.maxDistance}m da OLT {group.distanceSpan ? `(vão de ${group.distanceSpan}m)` : ""}
+                                  {group.minDistance}m ~ {group.maxDistance}m da OLT{" "}
+                                  {group.distanceSpan ? `(vão de ${group.distanceSpan}m)` : ""}
                                 </span>
                               )}
                             </p>
@@ -1104,10 +1200,14 @@ export function TecnicoView() {
                                     {diag.summary}
                                   </Badge>
                                 </div>
-                                <p className={`text-[13px] leading-[1.4] ${sunMode ? "text-slate-800" : "text-slate-200"}`}>
+                                <p
+                                  className={`text-[13px] leading-[1.4] ${sunMode ? "text-slate-800" : "text-slate-200"}`}
+                                >
                                   {diag.details}
                                 </p>
-                                <div className={`pt-0.5 flex items-center gap-1.5 text-xs font-medium ${sunMode ? "text-amber-800" : "text-amber-300"}`}>
+                                <div
+                                  className={`pt-0.5 flex items-center gap-1.5 text-xs font-medium ${sunMode ? "text-amber-800" : "text-amber-300"}`}
+                                >
                                   <Wrench className="h-3.5 w-3.5 shrink-0" />
                                   <span>
                                     <strong>Ação:</strong> {diag.action}
@@ -1130,11 +1230,17 @@ export function TecnicoView() {
                             return (
                               <button
                                 key={range}
-                                onClick={() => setStreetNumberRanges((prev) => ({ ...prev, [group.street]: range }))}
-                                className={`px-2 py-0.5 rounded font-mono shrink-0 transition-colors ${current === range
+                                onClick={() =>
+                                  setStreetNumberRanges((prev) => ({
+                                    ...prev,
+                                    [group.street]: range,
+                                  }))
+                                }
+                                className={`px-2 py-0.5 rounded font-mono shrink-0 transition-colors ${
+                                  current === range
                                     ? "bg-emerald-500 text-slate-950 font-bold"
                                     : "bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
-                                  }`}
+                                }`}
                               >
                                 {range === "ALL" ? "Todos" : range}
                               </button>
@@ -1147,9 +1253,7 @@ export function TecnicoView() {
                       {group.stepDropNotice && (
                         <div className="p-2.5 bg-rose-500/10 border-b border-rose-500/20 text-rose-300 text-[11px] flex items-start gap-2">
                           <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
-                          <p className="leading-tight font-medium">
-                            {group.stepDropNotice}
-                          </p>
+                          <p className="leading-tight font-medium">{group.stepDropNotice}</p>
                         </div>
                       )}
 
@@ -1167,7 +1271,8 @@ export function TecnicoView() {
                             if (fiberFilter === "CRITICAL" && !isCritical) return false;
                             if (fiberFilter === "WARNING" && !isWarning) return false;
                             if (fiberFilter === "HEALTHY" && !isHealthy) return false;
-                            if (fiberFilter === "PREVENTIVE" && !getClientTrend(c).isDegrading) return false;
+                            if (fiberFilter === "PREVENTIVE" && !getClientTrend(c).isDegrading)
+                              return false;
 
                             const range = streetNumberRanges[group.street] || "ALL";
                             if (range === "ALL") return true;
@@ -1285,9 +1390,7 @@ export function TecnicoView() {
                                         clientDiag={diagnoseClientFault(client, group.clients)}
                                         clientTrend={getClientTrend(client)}
                                         sunMode={sunMode}
-                                        onCopyPpoe={(ppoe) =>
-                                          copyToClipboard(ppoe, "Login PPPoE")
-                                        }
+                                        onCopyPpoe={(ppoe) => copyToClipboard(ppoe, "Login PPPoE")}
                                         onOpenMaps={(c) => openMaps(c)}
                                       />
                                     ))}
@@ -1327,7 +1430,9 @@ export function TecnicoView() {
                   </div>
                 ) : (
                   cascadeReport?.levels.map((lvl) => {
-                    const defectNodes = lvl.nodes.filter((n) => n.classification === "POSSIBLE_DEFECT");
+                    const defectNodes = lvl.nodes.filter(
+                      (n) => n.classification === "POSSIBLE_DEFECT",
+                    );
 
                     return (
                       <div
@@ -1379,10 +1484,11 @@ export function TecnicoView() {
                                   return (
                                     <div
                                       key={c.id}
-                                      className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-3 ${isDefect
+                                      className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-3 ${
+                                        isDefect
                                           ? "bg-rose-950/30 border-rose-500/50 text-rose-200"
                                           : "bg-slate-950/60 border-slate-800 text-slate-200"
-                                        }`}
+                                      }`}
                                     >
                                       <div className="min-w-0 flex-1">
                                         <div className="font-bold flex items-center gap-1.5">
@@ -1401,13 +1507,18 @@ export function TecnicoView() {
                                       <div className="flex items-center gap-2 shrink-0">
                                         <div className="text-right">
                                           <div
-                                            className={`font-mono font-bold ${isDefect ? "text-rose-400" : "text-emerald-400"
-                                              }`}
+                                            className={`font-mono font-bold ${
+                                              isDefect ? "text-rose-400" : "text-emerald-400"
+                                            }`}
                                           >
                                             {c.oltReceivePower.toFixed(2)} dBm
                                           </div>
                                           <div className="text-[9px] text-slate-400 font-mono">
-                                            Δ {node.deltaFromMedian > 0 ? `+${node.deltaFromMedian.toFixed(1)}` : node.deltaFromMedian.toFixed(1)} dB
+                                            Δ{" "}
+                                            {node.deltaFromMedian > 0
+                                              ? `+${node.deltaFromMedian.toFixed(1)}`
+                                              : node.deltaFromMedian.toFixed(1)}{" "}
+                                            dB
                                           </div>
                                         </div>
 
@@ -1481,9 +1592,13 @@ export function TecnicoView() {
                 <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-300 flex items-start gap-2.5">
                   <Activity className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-semibold text-amber-200">Motor de Análise Preventiva Temporal:</span>
+                    <span className="font-semibold text-amber-200">
+                      Motor de Análise Preventiva Temporal:
+                    </span>
                     <p className="text-slate-300 mt-0.5">
-                      Monitore ONUs cuja potência óptica sofreu perdas graduais (&Delta; &ge; 1.5 dB) entre leituras de telemetria. Agir nestes pontos evita que o cliente caia em LOS por atenuação acumulada em conectores ou dobras de drop.
+                      Monitore ONUs cuja potência óptica sofreu perdas graduais (&Delta; &ge; 1.5
+                      dB) entre leituras de telemetria. Agir nestes pontos evita que o cliente caia
+                      em LOS por atenuação acumulada em conectores ou dobras de drop.
                     </p>
                   </div>
                 </div>
@@ -1491,12 +1606,18 @@ export function TecnicoView() {
                 {preventiveReport.degradedClients.length === 0 ? (
                   <div className="p-8 text-center bg-slate-900/40 rounded-xl border border-slate-800 text-xs text-slate-400">
                     <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto mb-2" />
-                    Nenhuma degradação óptica lenta detectada no histórico desta PON. A rede mantém níveis de sinal estáveis.
+                    Nenhuma degradação óptica lenta detectada no histórico desta PON. A rede mantém
+                    níveis de sinal estáveis.
                   </div>
                 ) : (
                   <div className="space-y-3">
                     {preventiveReport.degradedClients.map(({ client, trend, recommendation }) => {
-                      const clientAddress = [client.street, client.number ? `Nº ${client.number}` : "S/N"].filter(Boolean).join(", ");
+                      const clientAddress = [
+                        client.street,
+                        client.number ? `Nº ${client.number}` : "S/N",
+                      ]
+                        .filter(Boolean)
+                        .join(", ");
                       const isFastDegrade = trend.severity === "critical" || trend.deltaDb <= -3.0;
 
                       return (
@@ -1514,8 +1635,12 @@ export function TecnicoView() {
                                 </span>
                               </div>
                               <div className="text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-2">
-                                <span className="text-amber-200/90 font-medium">Ref: {client.clientName || client.reference || "Sem ref"}</span>
-                                {client.onuNumber && <span className="text-slate-400">• ONU #{client.onuNumber}</span>}
+                                <span className="text-amber-200/90 font-medium">
+                                  Ref: {client.clientName || client.reference || "Sem ref"}
+                                </span>
+                                {client.onuNumber && (
+                                  <span className="text-slate-400">• ONU #{client.onuNumber}</span>
+                                )}
                                 {client.ppoe && (
                                   <button
                                     onClick={() => copyToClipboard(client.ppoe, "Login PPPoE")}
@@ -1528,7 +1653,11 @@ export function TecnicoView() {
                                 )}
                                 {client.distance !== undefined && (
                                   <span className="text-cyan-400 font-mono font-medium">
-                                    • {client.distance >= 1000 ? `${(client.distance / 1000).toFixed(2)} km` : `${client.distance} m`} da OLT
+                                    •{" "}
+                                    {client.distance >= 1000
+                                      ? `${(client.distance / 1000).toFixed(2)} km`
+                                      : `${client.distance} m`}{" "}
+                                    da OLT
                                   </span>
                                 )}
                               </div>
@@ -1537,12 +1666,16 @@ export function TecnicoView() {
                             <div className="flex flex-col items-end shrink-0 gap-1.5">
                               <Badge
                                 variant="outline"
-                                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border ${isFastDegrade
+                                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border ${
+                                  isFastDegrade
                                     ? "bg-rose-500/20 text-rose-300 border-rose-500/50"
                                     : "bg-amber-500/20 text-amber-300 border-amber-500/50"
-                                  }`}
+                                }`}
                               >
-                                {trend.deltaDb > 0 ? `+${trend.deltaDb.toFixed(1)}` : trend.deltaDb.toFixed(1)} dB (Perda)
+                                {trend.deltaDb > 0
+                                  ? `+${trend.deltaDb.toFixed(1)}`
+                                  : trend.deltaDb.toFixed(1)}{" "}
+                                dB (Perda)
                               </Badge>
                               <span className="text-[11px] text-slate-400 font-mono">
                                 {trend.initialRx.toFixed(1)} &rarr; {trend.currentRx.toFixed(1)} dBm
@@ -1561,7 +1694,9 @@ export function TecnicoView() {
                             />
                             <div className="flex items-center gap-1.5 text-xs text-slate-300">
                               <Clock className="h-4 w-4 text-amber-400 shrink-0" />
-                              <span className="font-medium">{trend.trendText || recommendation}</span>
+                              <span className="font-medium">
+                                {trend.trendText || recommendation}
+                              </span>
                             </div>
                           </div>
 
@@ -1575,7 +1710,9 @@ export function TecnicoView() {
                               Rota Maps
                             </Button>
                             <Button
-                              onClick={() => shareDegradedClientAlert(client, trend, recommendation)}
+                              onClick={() =>
+                                shareDegradedClientAlert(client, trend, recommendation)
+                              }
                               variant="outline"
                               className="w-full border-sky-500/50 text-sky-400 hover:text-sky-300 hover:bg-sky-950/30 font-bold text-xs sm:text-sm h-11 rounded-xl gap-2 active:scale-95 transition-transform"
                             >
@@ -1591,21 +1728,23 @@ export function TecnicoView() {
               </div>
             )}
 
-             {viewMode === "WORKGROUPS" && (
-               <div className="space-y-4 pt-1">
-                 <WorkGroupPanel analyses={analyses} compact />
-               </div>
-             )}
+            {viewMode === "WORKGROUPS" && (
+              <div className="space-y-4 pt-1">
+                <WorkGroupPanel analyses={analyses} compact />
+              </div>
+            )}
 
-             {/* ========================================================= */}
-             {/* 5. MODO: CRÍTICOS / CAÇA A ATENUAÇÃO                     */}
-             {/* ========================================================= */}
-             {viewMode === "CRITICAL" && (
+            {/* ========================================================= */}
+            {/* 5. MODO: CRÍTICOS / CAÇA A ATENUAÇÃO                     */}
+            {/* ========================================================= */}
+            {viewMode === "CRITICAL" && (
               <div className="space-y-3 pt-1">
                 <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-start gap-2">
                   <ShieldAlert className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
                   <p>
-                    Listando apenas pontos com <strong>atenuação severa (&lt; -27 dBm)</strong> ou <strong>sem luz / rompimento (LOS)</strong>. Dirija-se aos endereços abaixo para verificar splitters, fusões ou dobras no drop.
+                    Listando apenas pontos com <strong>atenuação severa (&lt; -27 dBm)</strong> ou{" "}
+                    <strong>sem luz / rompimento (LOS)</strong>. Dirija-se aos endereços abaixo para
+                    verificar splitters, fusões ou dobras no drop.
                   </p>
                 </div>
 
@@ -1660,7 +1799,9 @@ export function TecnicoView() {
                         {/* NÍVEL 2 & 3: DETALHES DE IDENTIFICAÇÃO NA CAIXA / DROP */}
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 font-mono bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-white">ONU #{client.onuNumber || "?"}</span>
+                            <span className="font-bold text-white">
+                              ONU #{client.onuNumber || "?"}
+                            </span>
                             {client.ppoe && (
                               <button
                                 onClick={() => copyToClipboard(client.ppoe, "Login PPPoE")}
@@ -1673,13 +1814,15 @@ export function TecnicoView() {
                             )}
                             {client.distance !== undefined && (
                               <span className="text-cyan-400 font-medium">
-                                • {client.distance >= 1000 ? `${(client.distance / 1000).toFixed(2)} km` : `${client.distance} m`} da OLT
+                                •{" "}
+                                {client.distance >= 1000
+                                  ? `${(client.distance / 1000).toFixed(2)} km`
+                                  : `${client.distance} m`}{" "}
+                                da OLT
                               </span>
                             )}
                           </div>
-                          <div className="text-slate-400 text-[11px]">
-                            MAC: {client.mac || "—"}
-                          </div>
+                          <div className="text-slate-400 text-[11px]">MAC: {client.mac || "—"}</div>
                         </div>
 
                         {/* AÇÕES DE CAMPO COM GRANDES BOTÕES DE TOQUE (44PX) */}
@@ -1746,9 +1889,24 @@ export function TecnicoView() {
                 { id: "STREETS", label: "Ruas", icon: MapPin, activeClass: "text-emerald-400" },
                 { id: "CASCADE", label: "Cascata", icon: Layers, activeClass: "text-emerald-400" },
                 { id: "MAP", label: "Mapa", icon: Compass, activeClass: "text-emerald-400" },
-                { id: "PREVENTIVE", label: "Preventivo", icon: Activity, activeClass: "text-amber-400" },
-                 { id: "CRITICAL", label: "Críticos", icon: AlertTriangle, activeClass: "text-rose-400" },
-                 { id: "WORKGROUPS", label: "Grupos", icon: FolderKanban, activeClass: "text-cyan-400" },
+                {
+                  id: "PREVENTIVE",
+                  label: "Preventivo",
+                  icon: Activity,
+                  activeClass: "text-amber-400",
+                },
+                {
+                  id: "CRITICAL",
+                  label: "Críticos",
+                  icon: AlertTriangle,
+                  activeClass: "text-rose-400",
+                },
+                {
+                  id: "WORKGROUPS",
+                  label: "Grupos",
+                  icon: FolderKanban,
+                  activeClass: "text-cyan-400",
+                },
               ] as const
             ).map((item) => {
               const Icon = item.icon;

@@ -5,20 +5,20 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { 
-  Activity, 
-  Layers, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Info, 
-  Clock, 
-  Thermometer, 
-  Gauge, 
-  Zap, 
-  Wifi, 
+import {
+  Activity,
+  Layers,
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  Clock,
+  Thermometer,
+  Gauge,
+  Zap,
+  Wifi,
   HelpCircle,
   TrendingDown,
-  X
+  X,
 } from "lucide-react";
 import type { ClientData, TelemetryRecord } from "@/types/olt";
 import { cn } from "@/lib/utils";
@@ -52,14 +52,17 @@ export function TelemetryDialog({
   // Análise temporal de tendência
   const trend = getClientTrend(client);
   const history = client.telemetryHistory || [];
-  const prevRecord: TelemetryRecord | undefined = history.length >= 2 ? history[history.length - 2] : undefined;
+  const prevRecord: TelemetryRecord | undefined =
+    history.length >= 2 ? history[history.length - 2] : undefined;
 
   // Comparação com leitura anterior
   const prevTemp = prevRecord?.temperature;
-  const deltaTemp = prevTemp !== undefined && client.temperature ? client.temperature - prevTemp : undefined;
+  const deltaTemp =
+    prevTemp !== undefined && client.temperature ? client.temperature - prevTemp : undefined;
 
   const prevBias = prevRecord?.biasCurrent;
-  const deltaBias = prevBias !== undefined && client.biasCurrent ? client.biasCurrent - prevBias : undefined;
+  const deltaBias =
+    prevBias !== undefined && client.biasCurrent ? client.biasCurrent - prevBias : undefined;
 
   // Classificação rigorosa dos 4 níveis de inteligência de diagnóstico
   const confirmedProblems: string[] = [];
@@ -69,32 +72,44 @@ export function TelemetryDialog({
 
   // 1. PROBLEMAS CONFIRMADOS (Fatos técnicos medidos fora dos parâmetros limites)
   if (!isOnline) {
-    confirmedProblems.push("Sem sinal óptico (LOS / Offline): A ONU não possui sincronismo com a OLT.");
+    confirmedProblems.push(
+      "Sem sinal óptico (LOS / Offline): A ONU não possui sincronismo com a OLT.",
+    );
   } else if (currentRx < -26.9) {
-    confirmedProblems.push(`Atenuação crítica confirmada: Potência de recepção em ${currentRx.toFixed(2)} dBm (limiar de desconexão).`);
+    confirmedProblems.push(
+      `Atenuação crítica confirmada: Potência de recepção em ${currentRx.toFixed(2)} dBm (limiar de desconexão).`,
+    );
   }
 
   if (client.temperature > 65) {
-    confirmedProblems.push(`Superaquecimento crítico de hardware: ${client.temperature.toFixed(1)}°C (limite seguro: 55°C).`);
+    confirmedProblems.push(
+      `Superaquecimento crítico de hardware: ${client.temperature.toFixed(1)}°C (limite seguro: 55°C).`,
+    );
   }
 
   if (client.biasCurrent > 45 && client.onuTxPower < 1.0 && isOnline) {
-    confirmedProblems.push("Falência do emissor laser: Corrente de Bias em saturação (> 45 mA) com TX fraco (< 1.0 dBm).");
+    confirmedProblems.push(
+      "Falência do emissor laser: Corrente de Bias em saturação (> 45 mA) com TX fraco (< 1.0 dBm).",
+    );
   }
 
   if (linkDiff > 6.0 && isOnline) {
-    confirmedProblems.push(`Assimetria severa de enlace: Diferença de ${linkDiff.toFixed(2)} dB entre Upstream e Downstream.`);
+    confirmedProblems.push(
+      `Assimetria severa de enlace: Diferença de ${linkDiff.toFixed(2)} dB entre Upstream e Downstream.`,
+    );
   }
 
   // 2. ANORMALIDADES IDENTIFICADAS (Tendências e variações que requerem vigilância)
   if (trend.hasHistory && trend.isDegrading) {
     identifiedAnomalies.push(
-      `Degradação óptica temporal contínua: Perda acumulada de ${Math.abs(trend.deltaDb).toFixed(1)} dB (${trend.initialRx.toFixed(1)} ➔ ${trend.currentRx.toFixed(1)} dBm).`
+      `Degradação óptica temporal contínua: Perda acumulada de ${Math.abs(trend.deltaDb).toFixed(1)} dB (${trend.initialRx.toFixed(1)} ➔ ${trend.currentRx.toFixed(1)} dBm).`,
     );
   }
 
   if (currentRx >= -26.9 && currentRx < -23.0 && isOnline) {
-    identifiedAnomalies.push(`Sinal em faixa de alerta: ${currentRx.toFixed(2)} dBm (degrau de atenuação identificado).`);
+    identifiedAnomalies.push(
+      `Sinal em faixa de alerta: ${currentRx.toFixed(2)} dBm (degrau de atenuação identificado).`,
+    );
   }
 
   if (client.temperature > 50 && client.temperature <= 65) {
@@ -102,32 +117,46 @@ export function TelemetryDialog({
   }
 
   if (client.biasCurrent > 25 && client.biasCurrent <= 45) {
-    identifiedAnomalies.push(`Corrente de polarização elevada: ${client.biasCurrent.toFixed(1)} mA (laser trabalhando sob maior carga).`);
+    identifiedAnomalies.push(
+      `Corrente de polarização elevada: ${client.biasCurrent.toFixed(1)} mA (laser trabalhando sob maior carga).`,
+    );
   }
 
   if (linkDiff > 3.0 && linkDiff <= 6.0 && isOnline) {
-    identifiedAnomalies.push(`Assimetria moderada de enlace: ${linkDiff.toFixed(2)} dB de diferença.`);
+    identifiedAnomalies.push(
+      `Assimetria moderada de enlace: ${linkDiff.toFixed(2)} dB de diferença.`,
+    );
   }
 
   // 3. POSSÍVEIS CAUSAS (Hipóteses operacionais com base nos dados cruzados)
   if (confirmedProblems.length > 0 || identifiedAnomalies.length > 0) {
     if (client.oltReceivePower < -26.0 && client.onuTxPower >= 2.0) {
-      possibleCauses.push("Hipótese: O laser da ONU emite sinal forte, mas chega atenuado na OLT. Causa mais provável é conector de campo (APC/UPC) sujo ou fusão de drop com atenuação.");
+      possibleCauses.push(
+        "Hipótese: O laser da ONU emite sinal forte, mas chega atenuado na OLT. Causa mais provável é conector de campo (APC/UPC) sujo ou fusão de drop com atenuação.",
+      );
     }
     if (trend.isDegrading) {
-      possibleCauses.push("Hipótese: Degradação gradual costuma ser causada por curvatura em alça pré-formada no poste, tração do drop por galhos ou oxidação de acoplador óptico na CTO.");
+      possibleCauses.push(
+        "Hipótese: Degradação gradual costuma ser causada por curvatura em alça pré-formada no poste, tração do drop por galhos ou oxidação de acoplador óptico na CTO.",
+      );
     }
     if (client.temperature > 50) {
-      possibleCauses.push("Hipótese: Equipamento instalado em ambiente fechado, forro, caixa hermética sem ventilação ou próximo a fontes de calor.");
+      possibleCauses.push(
+        "Hipótese: Equipamento instalado em ambiente fechado, forro, caixa hermética sem ventilação ou próximo a fontes de calor.",
+      );
     }
   }
 
   // 4. INFORMAÇÃO INSUFICIENTE (Lacunas de dados para que o técnico não deduza precipitadamente)
   if (!trend.hasHistory && isOnline) {
-    insufficientData.push("Histórico temporal de telemetria indisponível ou leitura única: Não é possível afirmar se o sinal está estável ou em processo de degradação gradual.");
+    insufficientData.push(
+      "Histórico temporal de telemetria indisponível ou leitura única: Não é possível afirmar se o sinal está estável ou em processo de degradação gradual.",
+    );
   }
   if (client.onuRxPower === 0 && client.oltReceivePower !== 0) {
-    insufficientData.push("Telemetria da ONU não reportou RX Downstream. Somente leitura de OLT disponível.");
+    insufficientData.push(
+      "Telemetria da ONU não reportou RX Downstream. Somente leitura de OLT disponível.",
+    );
   }
 
   return (
@@ -141,7 +170,9 @@ export function TelemetryDialog({
                 Diagnóstico de Telemetria Óptica
               </DialogTitle>
               <DialogDescription className="font-mono text-xs text-slate-300 mt-1">
-                {client.clientName || "ONU Desconhecida"} · PPPoE: <span className="text-white font-semibold">{client.ppoe || "—"}</span> · #{client.serviceCode || "—"}
+                {client.clientName || "ONU Desconhecida"} · PPPoE:{" "}
+                <span className="text-white font-semibold">{client.ppoe || "—"}</span> · #
+                {client.serviceCode || "—"}
               </DialogDescription>
             </div>
           </div>
@@ -151,9 +182,13 @@ export function TelemetryDialog({
           {/* PAINEL SUPERIOR: INSTRUMENTAÇÃO ÓPTICA COM OPTICALPOWERGAUGE */}
           <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="text-xs uppercase font-mono font-bold text-slate-300 tracking-wider">Potência Óptica Recebida</span>
+              <span className="text-xs uppercase font-mono font-bold text-slate-300 tracking-wider">
+                Potência Óptica Recebida
+              </span>
               <p className="text-xs text-slate-300 mt-0.5">
-                {isOnline ? "Enlace de fibra óptica sincronizado" : "Enlace sem recepção de luz ou offline"}
+                {isOnline
+                  ? "Enlace de fibra óptica sincronizado"
+                  : "Enlace sem recepção de luz ou offline"}
               </p>
             </div>
             <OpticalPowerGauge
@@ -181,7 +216,9 @@ export function TelemetryDialog({
                 </div>
                 <ul className="space-y-1 pl-6 list-disc text-xs text-rose-200">
                   {confirmedProblems.map((prob, idx) => (
-                    <li key={idx} className="leading-snug">{prob}</li>
+                    <li key={idx} className="leading-snug">
+                      {prob}
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -196,7 +233,9 @@ export function TelemetryDialog({
                 </div>
                 <ul className="space-y-1 pl-6 list-disc text-xs text-amber-200">
                   {identifiedAnomalies.map((anom, idx) => (
-                    <li key={idx} className="leading-snug">{anom}</li>
+                    <li key={idx} className="leading-snug">
+                      {anom}
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -211,7 +250,9 @@ export function TelemetryDialog({
                 </div>
                 <ul className="space-y-1 pl-6 list-disc text-xs text-slate-300">
                   {possibleCauses.map((cause, idx) => (
-                    <li key={idx} className="leading-snug">{cause}</li>
+                    <li key={idx} className="leading-snug">
+                      {cause}
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -226,7 +267,9 @@ export function TelemetryDialog({
                 </div>
                 <ul className="space-y-1 pl-6 list-disc text-xs text-slate-300">
                   {insufficientData.map((infoItem, idx) => (
-                    <li key={idx} className="leading-snug">{infoItem}</li>
+                    <li key={idx} className="leading-snug">
+                      {infoItem}
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -237,7 +280,10 @@ export function TelemetryDialog({
                 <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
                 <div>
                   <span className="font-bold uppercase">Enlace Saudável:</span>
-                  <p className="text-slate-300 mt-0.5">Potência óptica, temperatura, corrente e simetria operando dentro dos padrões ideais.</p>
+                  <p className="text-slate-300 mt-0.5">
+                    Potência óptica, temperatura, corrente e simetria operando dentro dos padrões
+                    ideais.
+                  </p>
                 </div>
               </div>
             )}
@@ -253,22 +299,37 @@ export function TelemetryDialog({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center font-mono">
                 <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
                   <span className="text-[10px] text-slate-300 block uppercase">1ª Medição</span>
-                  <span className="text-sm font-bold text-white">{trend.initialRx.toFixed(1)} dBm</span>
-                </div>
-                <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
-                  <span className="text-[10px] text-slate-300 block uppercase">Última Leitura</span>
-                  <span className="text-sm font-bold text-white">{trend.currentRx.toFixed(1)} dBm</span>
-                </div>
-                <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
-                  <span className="text-[10px] text-slate-300 block uppercase">Variação (&Delta; dB)</span>
-                  <span className={`text-sm font-bold ${trend.deltaDb < 0 ? "text-rose-400" : "text-emerald-400"}`}>
-                    {trend.deltaDb > 0 ? `+${trend.deltaDb.toFixed(1)}` : trend.deltaDb.toFixed(1)} dB
+                  <span className="text-sm font-bold text-white">
+                    {trend.initialRx.toFixed(1)} dBm
                   </span>
                 </div>
                 <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
-                  <span className="text-[10px] text-slate-300 block uppercase">Status da Tendência</span>
+                  <span className="text-[10px] text-slate-300 block uppercase">Última Leitura</span>
+                  <span className="text-sm font-bold text-white">
+                    {trend.currentRx.toFixed(1)} dBm
+                  </span>
+                </div>
+                <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                  <span className="text-[10px] text-slate-300 block uppercase">
+                    Variação (&Delta; dB)
+                  </span>
+                  <span
+                    className={`text-sm font-bold ${trend.deltaDb < 0 ? "text-rose-400" : "text-emerald-400"}`}
+                  >
+                    {trend.deltaDb > 0 ? `+${trend.deltaDb.toFixed(1)}` : trend.deltaDb.toFixed(1)}{" "}
+                    dB
+                  </span>
+                </div>
+                <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                  <span className="text-[10px] text-slate-300 block uppercase">
+                    Status da Tendência
+                  </span>
                   <span className="text-xs font-bold text-amber-300 block truncate">
-                    {trend.severity === "critical" ? "Degradação Rápida" : trend.severity === "warning" ? "Degradação Lenta" : "Estável"}
+                    {trend.severity === "critical"
+                      ? "Degradação Rápida"
+                      : trend.severity === "warning"
+                        ? "Degradação Lenta"
+                        : "Estável"}
                   </span>
                 </div>
               </div>
@@ -292,7 +353,9 @@ export function TelemetryDialog({
                 <Layers className="h-4 w-4 text-sky-400" />
                 <div>
                   <span className="font-bold text-slate-300 uppercase">Topologia de Cascata</span>
-                  <p className="font-mono text-white font-bold">Nível N{cascadeLevel} (Estimativa de atenuação)</p>
+                  <p className="font-mono text-white font-bold">
+                    Nível N{cascadeLevel} (Estimativa de atenuação)
+                  </p>
                 </div>
               </div>
               <div className="text-right font-mono">

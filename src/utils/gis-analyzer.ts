@@ -1,5 +1,11 @@
 import type { ClientData } from "@/types/olt";
-import type { GeoClient, SignalCategory, StreetGisSummary, OutageCluster, StreetHealthStatus } from "@/types/gis";
+import type {
+  GeoClient,
+  SignalCategory,
+  StreetGisSummary,
+  OutageCluster,
+  StreetHealthStatus,
+} from "@/types/gis";
 import { getOpticalClassification } from "@/components/noc/OpticalPowerGauge";
 import { getCanonicalStreetKey } from "@/services/addressNormalizationService";
 
@@ -90,7 +96,12 @@ export function detectOutageClusters(geoClients: GeoClient[]): OutageCluster[] {
 
       // Verifica se compartilham a mesma PON
       let sharedPon: { olt: string; slot: number; pon: number } | undefined = undefined;
-      const pons = new Set(offlineList.map((g) => `${g.client.oltInfo?.name || ""}-${g.client.oltInfo?.slot || ""}-${g.client.oltInfo?.pon || ""}`));
+      const pons = new Set(
+        offlineList.map(
+          (g) =>
+            `${g.client.oltInfo?.name || ""}-${g.client.oltInfo?.slot || ""}-${g.client.oltInfo?.pon || ""}`,
+        ),
+      );
       if (pons.size === 1 && first.oltInfo) {
         sharedPon = {
           olt: first.oltInfo.name,
@@ -170,7 +181,8 @@ export function buildStreetSummaries(geoClients: GeoClient[]): StreetGisSummary[
 
     if (offlineCount > 0) {
       healthStatus = "CRITICAL";
-      statusBadgeLabel = offlineCount === 1 ? "FALHA (1 OFFLINE)" : `FALHA (${offlineCount} OFFLINE)`;
+      statusBadgeLabel =
+        offlineCount === 1 ? "FALHA (1 OFFLINE)" : `FALHA (${offlineCount} OFFLINE)`;
     } else if (criticalCount > 0) {
       healthStatus = "CRITICAL";
       statusBadgeLabel = `SINAL ALTO (${criticalCount} CRÍTICOS)`;
@@ -179,7 +191,8 @@ export function buildStreetSummaries(geoClients: GeoClient[]): StreetGisSummary[
       statusBadgeLabel = `BIAS CRÍTICO (${biasCriticalCount} >23mA)`;
     } else if (warningCount > 0 || biasAnomalyCount > 0) {
       healthStatus = "WARNING";
-      statusBadgeLabel = warningCount > 0 ? `ATENÇÃO (${warningCount} PERTO)` : `BIAS ATENÇÃO (${biasAnomalyCount})`;
+      statusBadgeLabel =
+        warningCount > 0 ? `ATENÇÃO (${warningCount} PERTO)` : `BIAS ATENÇÃO (${biasAnomalyCount})`;
     } else if (onlineCount > 0) {
       healthStatus = "GOOD";
       statusBadgeLabel = "SINAL BOM";
@@ -195,7 +208,9 @@ export function buildStreetSummaries(geoClients: GeoClient[]): StreetGisSummary[
       return numA - numB;
     });
 
-    const clientCoordinates = sortedClients.map((c) => [c.latitude, c.longitude] as [number, number]);
+    const clientCoordinates = sortedClients.map(
+      (c) => [c.latitude, c.longitude] as [number, number],
+    );
 
     summaries.push({
       street: displayName,

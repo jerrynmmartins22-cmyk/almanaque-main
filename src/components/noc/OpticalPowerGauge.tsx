@@ -1,13 +1,5 @@
 import React from "react";
-import { 
-  CheckCheck, 
-  Check, 
-  AlertTriangle, 
-  AlertOctagon, 
-  Zap, 
-  WifiOff, 
-  Clock 
-} from "lucide-react";
+import { CheckCheck, Check, AlertTriangle, AlertOctagon, Zap, WifiOff, Clock } from "lucide-react";
 
 export type OpticalTier = "SATURATION" | "EXCELLENT" | "GOOD" | "WARNING" | "CRITICAL" | "LOS";
 export type OpticalDirection = "ONU_RX" | "OLT_RX";
@@ -25,7 +17,7 @@ export interface OpticalClassification {
 
 /**
  * Classifica a potência óptica de acordo com a norma ITU-T G.984.2 (GPON Classe B+)
- * 
+ *
  * - ONU RX (Downstream - 1490nm):
  *   Sensibilidade nominal: -27.0 dBm (limiar de corte de serviço)
  *   Sobrecarga (Overload / Saturação de fotodiodo): > -8.0 dBm
@@ -33,7 +25,7 @@ export interface OpticalClassification {
  *   Normal: -20.1 a -24.0 dBm
  *   Atenção: -24.1 a -26.9 dBm
  *   Crítico: <= -27.0 dBm
- * 
+ *
  * - OLT RX (Upstream - 1310nm):
  *   Sensibilidade nominal: -28.0 dBm
  *   Sobrecarga: > -8.0 dBm
@@ -43,9 +35,9 @@ export interface OpticalClassification {
  *   Crítico: <= -28.0 dBm
  */
 export function getOpticalClassification(
-  rx: number, 
-  status = "ON LINE", 
-  direction: OpticalDirection = "ONU_RX"
+  rx: number,
+  status = "ON LINE",
+  direction: OpticalDirection = "ONU_RX",
 ): OpticalClassification {
   const isOnline = status === "ON LINE" && rx !== 0 && !isNaN(rx) && isFinite(rx);
   const cutThreshold = direction === "OLT_RX" ? -28.0 : -27.0;
@@ -170,7 +162,7 @@ export const OpticalPowerGauge: React.FC<OpticalPowerGaugeProps> = ({
   capturedAt,
   className = "",
 }) => {
-  const actualPower = rxPower !== undefined ? rxPower : (power !== undefined ? power : 0);
+  const actualPower = rxPower !== undefined ? rxPower : power !== undefined ? power : 0;
   const showBar = showGaugeBar ?? showGauge ?? true;
   const info = getOpticalClassification(actualPower, status, direction);
   const isLoss = info.tier === "LOS";
@@ -231,16 +223,21 @@ export const OpticalPowerGauge: React.FC<OpticalPowerGaugeProps> = ({
     size === "lg"
       ? "text-lg sm:text-xl"
       : size === "sm"
-      ? "text-xs sm:text-sm"
-      : "text-base sm:text-lg";
+        ? "text-xs sm:text-sm"
+        : "text-base sm:text-lg";
 
   return (
     <div className={`flex flex-col items-end shrink-0 select-none ${className}`}>
       {/* CABEÇALHO COM SENTIDO E FRESCOR DOS DADOS */}
       <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-300">
-        <span className="font-bold tracking-wider">{direction === "OLT_RX" ? "OLT RX (Up)" : "ONU RX (Down)"}</span>
+        <span className="font-bold tracking-wider">
+          {direction === "OLT_RX" ? "OLT RX (Up)" : "ONU RX (Down)"}
+        </span>
         {dataAgeText && (
-          <span className="flex items-center gap-0.5 text-slate-400 bg-slate-900 px-1 rounded border border-slate-800" title={`Capturado em: ${capturedAt}`}>
+          <span
+            className="flex items-center gap-0.5 text-slate-400 bg-slate-900 px-1 rounded border border-slate-800"
+            title={`Capturado em: ${capturedAt}`}
+          >
             <Clock className="h-2.5 w-2.5" />
             {dataAgeText}
           </span>
@@ -249,7 +246,9 @@ export const OpticalPowerGauge: React.FC<OpticalPowerGaugeProps> = ({
 
       {/* VALOR NUMÉRICO EM DESTAQUE E DELTA HISTÓRICO */}
       <div className="flex items-center gap-1.5 mt-0.5">
-        <span className={`font-mono font-extrabold tracking-tight ${numTextClass} ${info.textColor}`}>
+        <span
+          className={`font-mono font-extrabold tracking-tight ${numTextClass} ${info.textColor}`}
+        >
           {!isLoss ? `${actualPower.toFixed(2)} dBm` : "SEM SINAL"}
         </span>
         {historicalDelta !== undefined && (
@@ -284,7 +283,15 @@ export const OpticalPowerGauge: React.FC<OpticalPowerGaugeProps> = ({
               ⚠️ Risco de saturação do laser
             </span>
           ) : (
-            <span className={info.marginDb >= 3.0 ? "text-emerald-400 font-semibold" : info.marginDb >= 0 ? "text-amber-400 font-semibold" : "text-rose-400 font-extrabold"}>
+            <span
+              className={
+                info.marginDb >= 3.0
+                  ? "text-emerald-400 font-semibold"
+                  : info.marginDb >= 0
+                    ? "text-amber-400 font-semibold"
+                    : "text-rose-400 font-extrabold"
+              }
+            >
               Margem: {info.marginDb >= 0 ? `+${info.marginDb} dB` : `${info.marginDb} dB`} corte
             </span>
           )}
@@ -293,7 +300,7 @@ export const OpticalPowerGauge: React.FC<OpticalPowerGaugeProps> = ({
 
       {/* MICRO-BARRA DE REFERÊNCIA DINÂMICA GPON B+ */}
       {showBar && !isLoss && (
-        <div 
+        <div
           className="w-24 sm:w-28 h-1.5 rounded-full bg-slate-900 border border-slate-700 overflow-hidden mt-1 flex"
           title={`Margem: ${info.marginDb} dB em relação ao limiar de corte (${direction === "OLT_RX" ? "-28 dBm" : "-27 dBm"})`}
         >
@@ -302,12 +309,14 @@ export const OpticalPowerGauge: React.FC<OpticalPowerGaugeProps> = ({
               info.isOverload
                 ? "bg-purple-500"
                 : info.tier === "EXCELLENT" || info.tier === "GOOD"
-                ? "bg-gradient-to-r from-emerald-500 to-emerald-400"
-                : info.tier === "WARNING"
-                ? "bg-gradient-to-r from-amber-500 to-amber-400"
-                : "bg-gradient-to-r from-rose-600 to-rose-400"
+                  ? "bg-gradient-to-r from-emerald-500 to-emerald-400"
+                  : info.tier === "WARNING"
+                    ? "bg-gradient-to-r from-amber-500 to-amber-400"
+                    : "bg-gradient-to-r from-rose-600 to-rose-400"
             }`}
-            style={{ width: `${Math.max(5, Math.min(100, Math.round(((actualPower + 30) / 22) * 100)))}%` }}
+            style={{
+              width: `${Math.max(5, Math.min(100, Math.round(((actualPower + 30) / 22) * 100)))}%`,
+            }}
           />
         </div>
       )}

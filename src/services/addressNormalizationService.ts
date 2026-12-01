@@ -137,7 +137,7 @@ export function sanitizeText(text: string): string {
     .toUpperCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "") // Remove acentos
-    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, " ") // Remove pontuações soltas
+    .replace(/[.,/#!$%^&*;:{}=_`~()-]/g, " ") // Remove pontuações soltas
     .replace(/\s+/g, " ") // Remove múltiplos espaços
     .trim();
 }
@@ -229,7 +229,7 @@ export function parseAddress(
   rawStreet: string,
   rawNumber?: string,
   rawNeighborhood?: string,
-  rawCity?: string
+  rawCity?: string,
 ): ParsedAddress {
   const cleanOriginal = (rawStreet || "").trim();
   const sanitized = sanitizeText(cleanOriginal);
@@ -290,7 +290,7 @@ export function generateSearchVariants(
   street: string,
   number?: string,
   neighborhood?: string,
-  city?: string
+  city?: string,
 ): string[] {
   const parsed = parseAddress(street, number, neighborhood, city);
   const cleanNum = parsed.number || "";
@@ -302,27 +302,25 @@ export function generateSearchVariants(
   // Variante 1: Forma Canônica Completa por extenso (ex: Rua Vereador Sebastião Lisboa, 120, Centro, Cidade)
   const canonicalStreet = parsed.normalizedStreet;
   variants.push(
-    [canonicalStreet, cleanNum, cleanNeigh, cleanCity, "Brasil"].filter(Boolean).join(", ")
+    [canonicalStreet, cleanNum, cleanNeigh, cleanCity, "Brasil"].filter(Boolean).join(", "),
   );
 
   // Variante 2: Forma Abreviada Oficial (ex: R. Ver. Sebastião Lisboa, 120, Cidade)
   const abbreviatedStreet = abbreviateStreet(parsed.original);
   variants.push(
-    [abbreviatedStreet, cleanNum, cleanNeigh, cleanCity, "Brasil"].filter(Boolean).join(", ")
+    [abbreviatedStreet, cleanNum, cleanNeigh, cleanCity, "Brasil"].filter(Boolean).join(", "),
   );
 
   // Variante 3: Forma sem títulos honoríficos intermediários (ex: Rua Sebastião Lisboa, 120, Cidade)
   const titleStrippedStreet = stripTitles(parsed.original);
   if (titleStrippedStreet !== canonicalStreet) {
     variants.push(
-      [titleStrippedStreet, cleanNum, cleanNeigh, cleanCity, "Brasil"].filter(Boolean).join(", ")
+      [titleStrippedStreet, cleanNum, cleanNeigh, cleanCity, "Brasil"].filter(Boolean).join(", "),
     );
   }
 
   // Variante 4: Busca ampla por Logradouro + Cidade (sem número específico)
-  variants.push(
-    [canonicalStreet, cleanNeigh, cleanCity, "Brasil"].filter(Boolean).join(", ")
-  );
+  variants.push([canonicalStreet, cleanNeigh, cleanCity, "Brasil"].filter(Boolean).join(", "));
 
   // Remove duplicados
   return Array.from(new Set(variants));
@@ -389,7 +387,7 @@ export function computeAddressMatchScore(
   inputStreet: string,
   candidateStreet: string,
   inputNeighborhood?: string,
-  candidateNeighborhood?: string
+  candidateNeighborhood?: string,
 ): MatchScoreResult {
   const reasons: string[] = [];
 
@@ -462,7 +460,10 @@ export function computeAddressMatchScore(
   });
 
   const tokenOverlap = tokensInput.size > 0 ? (sharedTokens / tokensInput.size) * 100 : 0;
-  const combinedScore = Math.max(0, Math.round(jwScore * 0.6 + tokenOverlap * 0.4) - neighborhoodPenalty);
+  const combinedScore = Math.max(
+    0,
+    Math.round(jwScore * 0.6 + tokenOverlap * 0.4) - neighborhoodPenalty,
+  );
 
   if (combinedScore >= 85) {
     reasons.push(`Alta similaridade textual (${combinedScore}%)`);

@@ -2,6 +2,7 @@ import { get, set } from "idb-keyval";
 import type { Analysis, City, WorkGroup } from "@/types/olt";
 
 const KEY_ANALYSES = "olt-analyses";
+const KEY_ANALYSES_PUBLIC = "olt-analyses-public";
 const KEY_CITIES = "olt-hierarchy-cities";
 
 function readLocalStorage<T>(key: string, fallback: T): T {
@@ -68,6 +69,34 @@ export async function saveAnalysesAsync(list: Analysis[]): Promise<void> {
 }
 
 /**
+ * Cache do modo anônimo ("somente diagnóstico").
+ *
+ * Mantido em chave separada de propósito: no mesmo aparelho, o técnico sem login
+ * e o Call Center autenticado precisam de caches distintos. Sem isso, a carga
+ * anônima (sem dados pessoais) sobrescreveria os dados completos carregados pelo
+ * Call Center, e vice-versa.
+ */
+export async function loadPublicAnalysesAsync(): Promise<Analysis[]> {
+  if (typeof window === "undefined") return [];
+  try {
+    const fromIdb = await get<Analysis[]>(KEY_ANALYSES_PUBLIC);
+    return Array.isArray(fromIdb) ? fromIdb : [];
+  } catch (err) {
+    console.warn("Erro ao ler o cache público de análises:", err);
+    return [];
+  }
+}
+
+export async function savePublicAnalysesAsync(list: Analysis[]): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await set(KEY_ANALYSES_PUBLIC, list);
+  } catch (err) {
+    console.warn("Erro ao salvar o cache público de análises:", err);
+  }
+}
+
+/**
  * Carrega hierarquia do IndexedDB, migrando automaticamente dados legados do localStorage.
  */
 export async function loadHierarchyAsync(): Promise<City[]> {
@@ -97,7 +126,6 @@ export async function saveHierarchyAsync(cities: City[]): Promise<void> {
     console.warn("Erro ao salvar hierarquia no IndexedDB:", err);
   }
 }
-
 
 // ---- WorkGroups -------------------------------------------------------------
 const KEY_WORK_GROUPS = "noc-work-groups";

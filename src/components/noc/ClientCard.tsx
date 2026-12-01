@@ -17,12 +17,7 @@ import type { ClientData } from "@/types/olt";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { TelemetryDialog } from "./TelemetryDialog";
 import { EditClientDialog } from "./EditClientDialog";
@@ -323,10 +318,7 @@ export function ClientCard({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={cn(
-                "text-base font-mono font-bold tabular-nums",
-                signalInfo.valueText,
-              )}
+              className={cn("text-base font-mono font-bold tabular-nums", signalInfo.valueText)}
             >
               {rxValue ? `${rxValue.toFixed(2)} dBm` : "Sem sinal"}
             </span>

@@ -36,7 +36,11 @@ export function runAddressNormalizationTests() {
   // 1. Teste de Sanitização
   {
     const sanitized = sanitizeText("Rua Vereador Sebastião Lisboa, nº 13 - Apto 101!");
-    assertEqual(sanitized, "RUA VEREADOR SEBASTIAO LISBOA Nº 13 APTO 101", "Sanitização de texto e acentuação");
+    assertEqual(
+      sanitized,
+      "RUA VEREADOR SEBASTIAO LISBOA Nº 13 APTO 101",
+      "Sanitização de texto e acentuação",
+    );
     console.log("✓ Teste 1: Sanitização e remoção de acentos passou.");
   }
 
@@ -84,7 +88,11 @@ export function runAddressNormalizationTests() {
     const parsed1 = parseAddress("Rua Vereador Sebastiao Lisboa", "13", "Centro", "Caruaru");
     assertEqual(parsed1.streetType, "RUA", "Tipo de logradouro");
     assertEqual(parsed1.number, "13", "Número predial");
-    assertEqual(parsed1.normalizedStreet, "RUA VEREADOR SEBASTIAO LISBOA", "Logradouro normalizado");
+    assertEqual(
+      parsed1.normalizedStreet,
+      "RUA VEREADOR SEBASTIAO LISBOA",
+      "Logradouro normalizado",
+    );
 
     const parsed2 = parseAddress("Avenida Brasil, 1500 - Bloco B", undefined, "Jardim", "Recife");
     assertEqual(parsed2.number, "1500", "Número extraído da string da rua");
@@ -95,11 +103,25 @@ export function runAddressNormalizationTests() {
 
   // 6. Teste de Geração de Variantes de Busca
   {
-    const variants = generateSearchVariants("Rua Vereador Sebastiao Lisboa", "13", "Centro", "Caruaru");
+    const variants = generateSearchVariants(
+      "Rua Vereador Sebastiao Lisboa",
+      "13",
+      "Centro",
+      "Caruaru",
+    );
     assert(variants.length >= 3, "Gera pelo menos 3 variantes de busca distintas");
-    assert(variants.some((v) => v.includes("RUA VEREADOR SEBASTIAO LISBOA")), "Contém variante canônica");
-    assert(variants.some((v) => v.includes("R VER SEBASTIAO LISBOA")), "Contém variante abreviada");
-    assert(variants.some((v) => v.includes("RUA SEBASTIAO LISBOA")), "Contém variante sem títulos");
+    assert(
+      variants.some((v) => v.includes("RUA VEREADOR SEBASTIAO LISBOA")),
+      "Contém variante canônica",
+    );
+    assert(
+      variants.some((v) => v.includes("R VER SEBASTIAO LISBOA")),
+      "Contém variante abreviada",
+    );
+    assert(
+      variants.some((v) => v.includes("RUA SEBASTIAO LISBOA")),
+      "Contém variante sem títulos",
+    );
 
     console.log("✓ Teste 6: Geração de variantes de busca passou.");
   }
@@ -107,14 +129,17 @@ export function runAddressNormalizationTests() {
   // 7. Teste de Pontuação de Correspondência (computeAddressMatchScore)
   {
     // Abreviado vs Canônico
-    const match1 = computeAddressMatchScore("Rua Vereador Sebastiao Lisboa", "R. Ver. Sebastiao Lisboa");
+    const match1 = computeAddressMatchScore(
+      "Rua Vereador Sebastiao Lisboa",
+      "R. Ver. Sebastiao Lisboa",
+    );
     assert(match1.isMatch, "Deve casar Rua Vereador com R. Ver.");
     assert(match1.score >= 90, "Score alto para forma abreviada");
 
     // Variações com sufixo (ex: Andrade vs Andrad vs sem sobrenome)
     const match2 = computeAddressMatchScore(
       "Rua Vereador Sebastiao Lisboa de Andrade",
-      "Rua Vereador Sebastiao Lisboa de Andrad"
+      "Rua Vereador Sebastiao Lisboa de Andrad",
     );
     assert(match2.isMatch, "Deve casar Andrade com Andrad truncado");
     assert(match2.score >= 85, "Score alto para sufixo quase idêntico");
@@ -124,7 +149,7 @@ export function runAddressNormalizationTests() {
       "Rua das Flores",
       "Rua das Flores",
       "Centro",
-      "Bairro Muito Longe"
+      "Bairro Muito Longe",
     );
     assert(matchDivergent.score < 80, "Penalização quando bairro cadastrado difere do mapa");
 
@@ -135,11 +160,36 @@ export function runAddressNormalizationTests() {
   {
     const mockClients: Partial<ClientData>[] = [
       { id: "1", clientName: "Cliente A", street: "Rua Vereador Sebastiao Lisboa", number: "13" },
-      { id: "2", clientName: "Cliente B", street: "Rua Vereador Sebastiao Lisboa de Andrade", number: "13" },
-      { id: "3", clientName: "Cliente C", street: "Rua Vereador Sebastiao Lisboa de Andrad", number: "13" },
-      { id: "4", clientName: "Cliente D", street: "Rua Vereador Sebastiao Lisboa de Andrade", number: "13" },
-      { id: "5", clientName: "Cliente E", street: "Rua Vereador Sebastiao Lisboa de Andrade", number: "15" },
-      { id: "6", clientName: "Cliente F", street: "Rua Vereador Sebastiao Lisboa de Andrad", number: "18" },
+      {
+        id: "2",
+        clientName: "Cliente B",
+        street: "Rua Vereador Sebastiao Lisboa de Andrade",
+        number: "13",
+      },
+      {
+        id: "3",
+        clientName: "Cliente C",
+        street: "Rua Vereador Sebastiao Lisboa de Andrad",
+        number: "13",
+      },
+      {
+        id: "4",
+        clientName: "Cliente D",
+        street: "Rua Vereador Sebastiao Lisboa de Andrade",
+        number: "13",
+      },
+      {
+        id: "5",
+        clientName: "Cliente E",
+        street: "Rua Vereador Sebastiao Lisboa de Andrade",
+        number: "15",
+      },
+      {
+        id: "6",
+        clientName: "Cliente F",
+        street: "Rua Vereador Sebastiao Lisboa de Andrad",
+        number: "18",
+      },
     ];
 
     const buildings = detectBuildingGroups(mockClients as ClientData[]);

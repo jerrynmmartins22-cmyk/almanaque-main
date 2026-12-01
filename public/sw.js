@@ -1,73 +1,112 @@
 // Service Worker para Almanaque (NOC / Técnico de Campo)
-// Garante funcionamento offline no poste em áreas sem cobertura de celular 3G/4G
+//
+// Objetivo: offline no poste, e troca de versão previsível.
+//
+// O problema do modelo anterior era o HTML ficar em cache: o shell servido era o
+// antigo mesmo depois de um deploy, porque "/" e "/index.html" eram cacheados com
+// stale-while-revalidate. Aqui:
+//   - assets com hash (/assets/...) são cache-first e imutáveis;
+//   - navegação HTML é network-first, caindo para o cache só offline;
+//   - o SW novo NÃO assume sozinho: espera a página pedir o skipWaiting, para o
+//     usuário ver o aviso de atualização e não perder estado no meio do trabalho.
+//
+// Ao mudar este arquivo, troque APP_VERSION — é o que dispara a atualização.
 
-const CACHE_NAME = "almanaque-v1";
-const STATIC_ASSETS = [
-  "/",
-  "/index.html",
-  "/manifest.webmanifest",
-  "/icon.svg"
-];
+const APP_VERSION = "2026-11-30.1";
+const CACHE_NAME = `almanaque-${APP_VERSION}`;
+const CORE_ASSETS = ["/", "/manifest.webmanifest", "/icon.svg"];
 
-// Instalação: Cache dos assets principais
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
-    })
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(CORE_ASSETS))
+      // Não chama skipWaiting: o SW novo fica em "waiting" até a página pedir.
+      .catch((err) => {
+        console.warn("[sw] falha ao pré-cachear", err);
+      }),
   );
-  self.skipWaiting();
 });
 
-// Ativação: Limpeza de caches antigos
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    })
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME && key.startsWith("almanaque-"))
+            .map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim()),
   );
-  self.clients.claim();
+  // Avisa as abas abertas que a nova versão assumiu.
+  self.clients.matchAll({ type: "window" }).then((clients) => {
+    for (const client of clients)
+      client.postMessage({ type: "SW_ACTIVATED", version: APP_VERSION });
+  });
 });
 
-// Interceptação de requisições: Stale-While-Revalidate para assets locais
-self.addEventListener("fetch", (event) => {
-  const url = new URL(event.request.url);
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
 
-  // Não interferir em requisições de outros domínios de telemetria ou websockets do Supabase
-  if (url.protocol === "chrome-extension:" || event.request.method !== "GET") {
+function isAsset(url) {
+  return url.pathname.startsWith("/assets/");
+}
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return; // Supabase, tiles, APIs
+  if (url.pathname === "/sw.js") return;
+
+  // Assets com hash: cache-first. O nome muda a cada build.
+  if (isAsset(url)) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ??
+          fetch(request).then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          }),
+      ),
+    );
     return;
   }
 
-  // Requisições para o próprio app (assets estáticos e rotas SPA)
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(event.request).then((cachedResponse) => {
-        // Se estiver em cache, retorna de imediato e busca atualização em background
-        const fetchPromise = fetch(event.request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              const responseToCache = networkResponse.clone();
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(event.request, responseToCache);
-              });
-            }
-            return networkResponse;
-          })
-          .catch(() => {
-            // Em caso de offline, se não achou no cache e for navegação HTML, retorna a home em cache
-            if (event.request.headers.get("accept")?.includes("text/html")) {
-              return caches.match("/");
-            }
-          });
+  // Navegação: network-first. Assim o shell publicado chega imediatamente.
+  const isNavigation =
+    request.mode === "navigate" || request.headers.get("accept")?.includes("text/html");
 
-        return cachedResponse || fetchPromise;
-      })
+  if (isNavigation) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          return cached ?? caches.match("/");
+        }),
     );
   }
+});
+
+// Permite a página disparar a atualização e informar o estado.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
 });

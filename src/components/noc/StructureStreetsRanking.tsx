@@ -3,7 +3,17 @@ import type { ClientData } from "@/types/olt";
 import { getCanonicalStreetKey } from "@/services/addressNormalizationService";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MapPin, AlertOctagon, Gauge, WifiOff, Ruler, Copy, Check, ArrowRight, CheckCircle2 } from "lucide-react";
+import {
+  MapPin,
+  AlertOctagon,
+  Gauge,
+  WifiOff,
+  Ruler,
+  Copy,
+  Check,
+  ArrowRight,
+  CheckCircle2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 interface StructureStreetsRankingProps {
@@ -28,11 +38,18 @@ interface StreetImpactRow {
   severityScore: number;
 }
 
-export function StructureStreetsRanking({ clients, ponAvgRx, onSelectStreet }: StructureStreetsRankingProps) {
+export function StructureStreetsRanking({
+  clients,
+  ponAvgRx,
+  onSelectStreet,
+}: StructureStreetsRankingProps) {
   const [copiedStreet, setCopiedStreet] = useState<string | null>(null);
 
   const rankedStreets = useMemo<StreetImpactRow[]>(() => {
-    const groups = new Map<string, { displayName: string; neighborhood: string; items: ClientData[] }>();
+    const groups = new Map<
+      string,
+      { displayName: string; neighborhood: string; items: ClientData[] }
+    >();
 
     clients.forEach((c) => {
       const rawStreet = (c.street || "").trim();
@@ -119,7 +136,9 @@ export function StructureStreetsRanking({ clients, ponAvgRx, onSelectStreet }: S
 
   const copyStreetReport = (row: StreetImpactRow) => {
     const distTxt =
-      row.minDist !== undefined && row.maxDist !== undefined ? `${row.minDist}m ~ ${row.maxDist}m da OLT` : "—";
+      row.minDist !== undefined && row.maxDist !== undefined
+        ? `${row.minDist}m ~ ${row.maxDist}m da OLT`
+        : "—";
     const text = [
       `📍 RUA PRIORITÁRIA (ESTRUTURA): ${row.displayName}`,
       row.neighborhood ? `🏘️ Bairro: ${row.neighborhood}` : null,
@@ -149,20 +168,29 @@ export function StructureStreetsRanking({ clients, ponAvgRx, onSelectStreet }: S
             Principais Ruas Afetadas — Foco de Estrutura
           </h3>
           <p className="text-xs text-slate-400">
-            Vias ordenadas por concentração de <strong className="text-slate-200">sinal alto (&lt; -27 dBm)</strong>,{" "}
-            <strong className="text-slate-200">BIAS fora do padrão (&gt; 16 mA)</strong> e pontos sem luz.
+            Vias ordenadas por concentração de{" "}
+            <strong className="text-slate-200">sinal alto (&lt; -27 dBm)</strong>,{" "}
+            <strong className="text-slate-200">BIAS fora do padrão (&gt; 16 mA)</strong> e pontos
+            sem luz.
           </p>
         </div>
 
-        <Badge variant="outline" className="self-start sm:self-auto border-slate-700 text-slate-300 font-mono text-xs">
-          {rankedStreets.length} {rankedStreets.length === 1 ? "rua com anomalia" : "ruas com anomalias"}
+        <Badge
+          variant="outline"
+          className="self-start sm:self-auto border-slate-700 text-slate-300 font-mono text-xs"
+        >
+          {rankedStreets.length}{" "}
+          {rankedStreets.length === 1 ? "rua com anomalia" : "ruas com anomalias"}
         </Badge>
       </div>
 
       {rankedStreets.length === 0 ? (
         <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-          <span>Nenhuma rua com sinal alto (&lt; -27 dBm), BIAS fora do padrão ou perda de sinal nesta PON.</span>
+          <span>
+            Nenhuma rua com sinal alto (&lt; -27 dBm), BIAS fora do padrão ou perda de sinal nesta
+            PON.
+          </span>
         </div>
       ) : (
         <div className="space-y-2">
@@ -182,9 +210,13 @@ export function StructureStreetsRanking({ clients, ponAvgRx, onSelectStreet }: S
                     </span>
                     <span className="font-bold text-sm text-white truncate">{row.displayName}</span>
                     {row.neighborhood && (
-                      <span className="text-[11px] font-mono text-slate-400 uppercase">{row.neighborhood}</span>
+                      <span className="text-[11px] font-mono text-slate-400 uppercase">
+                        {row.neighborhood}
+                      </span>
                     )}
-                    <span className="text-[11px] font-mono text-slate-500">({row.totalPoints} pontos)</span>
+                    <span className="text-[11px] font-mono text-slate-500">
+                      ({row.totalPoints} pontos)
+                    </span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
@@ -197,7 +229,8 @@ export function StructureStreetsRanking({ clients, ponAvgRx, onSelectStreet }: S
                     {totalBias > 0 && (
                       <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold flex items-center gap-1">
                         <Gauge className="h-3 w-3" />
-                        {totalBias} BIAS alterado {row.biasCriticalCount > 0 ? `(${row.biasCriticalCount} >23mA)` : ""}
+                        {totalBias} BIAS alterado{" "}
+                        {row.biasCriticalCount > 0 ? `(${row.biasCriticalCount} >23mA)` : ""}
                       </span>
                     )}
                     {row.offlineCount > 0 && (
@@ -208,9 +241,14 @@ export function StructureStreetsRanking({ clients, ponAvgRx, onSelectStreet }: S
                     )}
                     {row.avgRx !== 0 && (
                       <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-300">
-                        Média RX: <strong className={row.avgRx < -27 ? "text-rose-400" : "text-white"}>{row.avgRx.toFixed(1)} dBm</strong>
+                        Média RX:{" "}
+                        <strong className={row.avgRx < -27 ? "text-rose-400" : "text-white"}>
+                          {row.avgRx.toFixed(1)} dBm
+                        </strong>
                         {deltaVsPon <= -2 && (
-                          <span className="text-rose-400 ml-1">({deltaVsPon.toFixed(1)} dB vs PON)</span>
+                          <span className="text-rose-400 ml-1">
+                            ({deltaVsPon.toFixed(1)} dB vs PON)
+                          </span>
                         )}
                       </span>
                     )}

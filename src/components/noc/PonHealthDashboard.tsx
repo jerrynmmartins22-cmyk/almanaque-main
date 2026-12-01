@@ -16,12 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { ClientData, Tier } from "@/types/olt";
 import type { PonHealthSummary } from "@/utils/pon-analyzer";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface Props {
   clients: ClientData[];
@@ -150,7 +145,11 @@ export function PonHealthDashboard({ clients, summary }: Props) {
           icon={<Radio className="w-4 h-4 text-slate-300" />}
           context={onuRxStatus.label}
           subtext="Recepção no assinante"
-          tone={onuRxStatus.tone === "critical" || onuRxStatus.tone === "warning" ? onuRxStatus.tone : "neutral"}
+          tone={
+            onuRxStatus.tone === "critical" || onuRxStatus.tone === "warning"
+              ? onuRxStatus.tone
+              : "neutral"
+          }
         />
         <MetricCard
           label="Média Bias"
@@ -181,18 +180,14 @@ export function PonHealthDashboard({ clients, summary }: Props) {
                 <h3 className="text-sm font-semibold tracking-wide text-slate-100">
                   Heatmap da PON
                 </h3>
-                <span className="text-xs text-slate-400 font-mono">
-                  ({clients.length} ONUs)
-                </span>
+                <span className="text-xs text-slate-400 font-mono">({clients.length} ONUs)</span>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 {tiers.map((t) => (
                   <div key={t} className="flex items-center gap-1.5">
                     <span className={cn("w-2.5 h-2.5 rounded-full", tierDotStyles[t])} />
-                    <span className="text-xs text-slate-300 font-medium">
-                      {tierLabels[t]}
-                    </span>
+                    <span className="text-xs text-slate-300 font-medium">{tierLabels[t]}</span>
                   </div>
                 ))}
               </div>
@@ -269,9 +264,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
                 <Trophy className="w-4 h-4 text-amber-400" />
                 Ranking de Qualidade
               </h3>
-              <span className="text-xs text-slate-400">
-                Ordenado por criticidade e score
-              </span>
+              <span className="text-xs text-slate-400">Ordenado por criticidade e score</span>
             </div>
 
             <ScrollArea className="h-[460px]">
@@ -399,12 +392,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
                 total={summary.totalClients}
                 color="green"
               />
-              <TierStat
-                label="Tier B · Bom"
-                count={0}
-                total={summary.totalClients}
-                color="blue"
-              />
+              <TierStat label="Tier B · Bom" count={0} total={summary.totalClients} color="blue" />
               <TierStat
                 label="Tier C · Atenção"
                 count={summary.warningCount}
@@ -423,9 +411,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
           <Card
             className={cn(
               "p-5 bg-[#111827] shadow-sm",
-              totalAnomalies > 0
-                ? "border border-rose-500/35"
-                : "border border-white/[0.08]",
+              totalAnomalies > 0 ? "border border-rose-500/35" : "border border-white/[0.08]",
             )}
           >
             <div className="flex items-center justify-between mb-4">
@@ -436,10 +422,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
                 )}
               >
                 <AlertTriangle
-                  className={cn(
-                    "w-4 h-4",
-                    totalAnomalies > 0 ? "text-rose-400" : "text-slate-400",
-                  )}
+                  className={cn("w-4 h-4", totalAnomalies > 0 ? "text-rose-400" : "text-slate-400")}
                 />
                 Anomalias Detectadas
               </h3>
@@ -472,16 +455,12 @@ export function PonHealthDashboard({ clients, summary }: Props) {
                       />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-100">
-                            {d.message}
-                          </span>
+                          <span className="text-xs font-semibold text-slate-100">{d.message}</span>
                           <span className="text-xs font-mono text-slate-300 bg-white/[0.06] px-2 py-0.5 rounded">
                             ONU {c.onuNumber}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-400 leading-[1.4]">
-                          {d.description}
-                        </p>
+                        <p className="text-xs text-slate-400 leading-[1.4]">{d.description}</p>
                       </div>
                     </div>
                   )),

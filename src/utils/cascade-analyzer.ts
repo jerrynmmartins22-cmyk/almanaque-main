@@ -49,9 +49,11 @@ export function analyzeCascade(clients: ClientData[]): CascadeReport {
     const ok =
       c.status === "ON LINE" &&
       c.oltReceivePower !== 0 &&
-      c.onuTxPower >= 1 && c.onuTxPower <= 8 &&
+      c.onuTxPower >= 1 &&
+      c.onuTxPower <= 8 &&
       c.biasCurrent <= 40 &&
-      c.voltage >= 3.0 && c.voltage <= 3.6;
+      c.voltage >= 3.0 &&
+      c.voltage <= 3.6;
     if (ok) valid.push(c);
     else excluded.push(c);
   }
@@ -131,10 +133,10 @@ function buildLevel(level: number, group: ClientData[]): CascadeLevel {
       // Split large streets into CTO-like chunks of 8
       for (let i = 0; i < streetNodes.length; i += 8) {
         const chunk = streetNodes.slice(i, i + 8);
-        groups.push({ 
-          id: `${level}-${cluster.canonicalKey}-${i}`, 
-          name: `CTO ${Math.floor(i/8) + 1} - ${street}`, 
-          nodes: chunk 
+        groups.push({
+          id: `${level}-${cluster.canonicalKey}-${i}`,
+          name: `CTO ${Math.floor(i / 8) + 1} - ${street}`,
+          nodes: chunk,
         });
       }
     }

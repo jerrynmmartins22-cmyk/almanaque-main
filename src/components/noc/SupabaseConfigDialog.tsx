@@ -69,19 +69,18 @@ export function SupabaseConfigDialog({ onSaved }: Props) {
       const supabase = getSupabase();
       if (!supabase) throw new Error("Não foi possível criar cliente Supabase");
 
-      const { data, error } = await supabase
-        .from("hierarchy")
-        .select("id")
-        .limit(1);
+      const { data, error } = await supabase.from("hierarchy").select("id").limit(1);
 
       if (error) {
-        toast.error(`Falha ao conectar: ${error.message}. Certifique-se de ter rodado o script SQL supabase_schema.sql`);
+        toast.error(
+          `Falha ao conectar: ${error.message}. Certifique-se de ter rodado o script SQL supabase_schema.sql`,
+        );
       } else {
         toast.success("Conexão com o Supabase estabelecida com sucesso!");
         setConfigured(true);
       }
-    } catch (err: any) {
-      toast.error(`Erro: ${err.message || "Não foi possível conectar"}`);
+    } catch (err) {
+      toast.error(`Erro: ${err instanceof Error ? err.message : "Não foi possível conectar"}`);
     } finally {
       setTesting(false);
     }
@@ -114,7 +113,9 @@ export function SupabaseConfigDialog({ onSaved }: Props) {
 
         <div className="space-y-4 py-2 text-xs">
           <p className="text-muted-foreground leading-relaxed">
-            Conecte o seu projeto gratuito do <strong>Supabase</strong> para que as OLTs, PONs e telemetrias atualizadas pelo Call Center apareçam em <strong>tempo real</strong> no celular dos técnicos em campo.
+            Conecte o seu projeto gratuito do <strong>Supabase</strong> para que as OLTs, PONs e
+            telemetrias atualizadas pelo Call Center apareçam em <strong>tempo real</strong> no
+            celular dos técnicos em campo.
           </p>
 
           <div className="space-y-2">
@@ -147,10 +148,25 @@ export function SupabaseConfigDialog({ onSaved }: Props) {
           <div className="rounded-md bg-muted/40 p-3 border border-border/50 text-[11px] space-y-1.5 text-muted-foreground">
             <p className="font-semibold text-foreground">Como obter gratuitamente em 2 minutos:</p>
             <ol className="list-decimal pl-4 space-y-0.5">
-              <li>Crie uma conta gratuita em <a href="https://supabase.com" target="_blank" rel="noreferrer" className="text-primary underline">supabase.com</a></li>
+              <li>
+                Crie uma conta gratuita em{" "}
+                <a
+                  href="https://supabase.com"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary underline"
+                >
+                  supabase.com
+                </a>
+              </li>
               <li>Crie um novo projeto gratuito</li>
-              <li>Vá em <strong>SQL Editor</strong> e cole o conteúdo do arquivo <code className="text-foreground font-mono">supabase_schema.sql</code></li>
-              <li>Vá em <strong>Project Settings ➔ API</strong> e copie a URL e a anon key</li>
+              <li>
+                Vá em <strong>SQL Editor</strong> e cole o conteúdo do arquivo{" "}
+                <code className="text-foreground font-mono">supabase_schema.sql</code>
+              </li>
+              <li>
+                Vá em <strong>Project Settings ➔ API</strong> e copie a URL e a anon key
+              </li>
             </ol>
           </div>
         </div>

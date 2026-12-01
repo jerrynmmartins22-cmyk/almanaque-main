@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -24,7 +30,10 @@ export function AnalysisDialog({ open, onOpenChange, onCreate }: Props) {
       slot: parseInt(slot, 10) || 1,
       pon: parseInt(pon, 10) || 1,
     });
-    setName(""); setOltName(""); setSlot("1"); setPon("1");
+    setName("");
+    setOltName("");
+    setSlot("1");
+    setPon("1");
   };
 
   return (
@@ -36,11 +45,19 @@ export function AnalysisDialog({ open, onOpenChange, onCreate }: Props) {
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Nome</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="SESI S1/P1 - Santa Edwiges" />
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="SESI S1/P1 - Santa Edwiges"
+            />
           </div>
           <div className="space-y-1.5">
             <Label>OLT</Label>
-            <Input value={oltName} onChange={(e) => setOltName(e.target.value)} placeholder="PIRAUBA" />
+            <Input
+              value={oltName}
+              onChange={(e) => setOltName(e.target.value)}
+              placeholder="PIRAUBA"
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -54,7 +71,9 @@ export function AnalysisDialog({ open, onOpenChange, onCreate }: Props) {
           </div>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
           <Button onClick={submit}>Criar</Button>
         </DialogFooter>
       </DialogContent>

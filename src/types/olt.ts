@@ -51,14 +51,14 @@ export interface PpoeMatch {
   wasAdjusted: boolean;
 }
 
- export type Tier = "S" | "A" | "B" | "C" | "D";
- 
- export interface Diagnostic {
-   type: "info" | "warning" | "error";
-   message: string;
-   description: string;
- }
- 
+export type Tier = "S" | "A" | "B" | "C" | "D";
+
+export interface Diagnostic {
+  type: "info" | "warning" | "error";
+  message: string;
+  description: string;
+}
+
 export interface ClientData {
   id: string;
   // TOPSAPP
@@ -87,8 +87,8 @@ export interface ClientData {
   // Meta
   ppoeMatch?: PpoeMatch;
   score: number;
-   tier?: Tier;
-   diagnostics?: Diagnostic[];
+  tier?: Tier;
+  diagnostics?: Diagnostic[];
   telemetryHistory: TelemetryRecord[];
   manuallyEditedFields?: string[];
   oltInfo?: { name: string; slot: number; pon: number };
@@ -101,54 +101,59 @@ export interface ClientData {
   ctoPort?: number;
 }
 
- export interface City {
-   id: string;
-   name: string;
-   pops: Pop[];
- }
- 
- export interface Pop {
-   id: string;
-   name: string;
-   olts: Olt[];
- }
- 
- export interface Olt {
-   id: string;
-   name: string;
-   boards: Board[];
- }
- 
- export interface Board {
-   id: string;
-   slot: number;
-   ports: Port[];
- }
- 
- export interface Port {
-   id: string;
-   portNumber: number;
-   analysisId?: string; // Links to the analysis data
- }
- 
- export interface Analysis {
-   id: string;
-   name: string;
-   oltName: string;
-   slot: number;
-   pon: number;
-   createdAt: string;
-   clients: ClientData[];
-   topsappUploadedAt?: string;
-   unmUploadedAt?: string;
-   telemetryUploadedAt?: string;
-   // Location info for navigation
-   cityId?: string;
-   popId?: string;
-   oltId?: string;
-   boardId?: string;
-   portId?: string;
- }
+export interface City {
+  id: string;
+  name: string;
+  pops: Pop[];
+}
+
+export interface Pop {
+  id: string;
+  name: string;
+  olts: Olt[];
+}
+
+export interface Olt {
+  id: string;
+  name: string;
+  boards: Board[];
+}
+
+export interface Board {
+  id: string;
+  slot: number;
+  ports: Port[];
+}
+
+export interface Port {
+  id: string;
+  portNumber: number;
+  analysisId?: string; // Links to the analysis data
+}
+
+export interface Analysis {
+  id: string;
+  name: string;
+  oltName: string;
+  slot: number;
+  pon: number;
+  createdAt: string;
+  clients: ClientData[];
+  topsappUploadedAt?: string;
+  unmUploadedAt?: string;
+  telemetryUploadedAt?: string;
+  // Location info for navigation
+  cityId?: string;
+  popId?: string;
+  oltId?: string;
+  boardId?: string;
+  portId?: string;
+  /**
+   * Versão do registro no servidor (concorrência otimista).
+   * Ausente até o primeiro save; atualizada pela RPC de escrita.
+   */
+  version?: number;
+}
 
 // --- Grupos de Trabalho -----------------------------------------------------
 

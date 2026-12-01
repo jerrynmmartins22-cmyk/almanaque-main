@@ -24,7 +24,11 @@ export function normalizeStreetName(str: string): string {
 /**
  * Gera a chave única de cache por cidade, bairro e rua
  */
-export function buildGeometryCacheKey(city?: string, neighborhood?: string, street?: string): string {
+export function buildGeometryCacheKey(
+  city?: string,
+  neighborhood?: string,
+  street?: string,
+): string {
   const norm = (s?: string) =>
     (s || "")
       .trim()
@@ -79,7 +83,7 @@ export async function fetchStreetRealGeometry(
   street: string,
   neighborhood?: string,
   city?: string,
-  clientCoords: [number, number][] = []
+  clientCoords: [number, number][] = [],
 ): Promise<StreetGeometryData> {
   if (!street || street.trim().length < 3) {
     return {
@@ -96,7 +100,11 @@ export async function fetchStreetRealGeometry(
   const cache = getStoredGeometryCache();
 
   // 1. Verifica cache local persistente
-  if (cache[cacheKey] && cache[cacheKey].status === "found" && cache[cacheKey].segments.length > 0) {
+  if (
+    cache[cacheKey] &&
+    cache[cacheKey].status === "found" &&
+    cache[cacheKey].segments.length > 0
+  ) {
     return cache[cacheKey];
   }
 
@@ -131,10 +139,13 @@ export async function fetchStreetRealGeometry(
         queryParams.append("county", cleanNeigh);
       }
 
-      const osmResp = await fetch(`https://nominatim.openstreetmap.org/search?${queryParams.toString()}`, {
-        headers: { "Accept-Language": "pt-BR,pt;q=0.9" },
-        signal: controller.signal,
-      });
+      const osmResp = await fetch(
+        `https://nominatim.openstreetmap.org/search?${queryParams.toString()}`,
+        {
+          headers: { "Accept-Language": "pt-BR,pt;q=0.9" },
+          signal: controller.signal,
+        },
+      );
 
       if (osmResp.ok) {
         const results = await osmResp.json();
@@ -145,7 +156,7 @@ export async function fetchStreetRealGeometry(
             if (item.geojson.type === "LineString") {
               // Converte [lon, lat] do GeoJSON para [lat, lon] do Leaflet
               const segment = (item.geojson.coordinates as [number, number][]).map(
-                ([lon, lat]) => [lat, lon] as [number, number]
+                ([lon, lat]) => [lat, lon] as [number, number],
               );
               if (segment.length >= 2) segments.push(segment);
             } else if (item.geojson.type === "MultiLineString") {
@@ -207,7 +218,7 @@ export async function fetchStreetRealGeometry(
             const routeGeom = osrmData.routes[0].geometry;
             if (routeGeom.type === "LineString" && routeGeom.coordinates.length >= 2) {
               const roadCoordinates = (routeGeom.coordinates as [number, number][]).map(
-                ([lon, lat]) => [lat, lon] as [number, number]
+                ([lon, lat]) => [lat, lon] as [number, number],
               );
 
               const result: StreetGeometryData = {
@@ -224,9 +235,14 @@ export async function fetchStreetRealGeometry(
           }
         }
       }
-    } catch (err: any) {
-      if (err.name !== "AbortError") {
-        console.warn(`Aviso ao consultar geometria viária da rua "${street}":`, err.message);
+    } catch (err) {
+      const isAbort =
+        err instanceof DOMException
+          ? err.name === "AbortError"
+          : (err as { name?: string })?.name === "AbortError";
+      if (!isAbort) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn(`Aviso ao consultar geometria viária da rua "${street}":`, message);
       }
     } finally {
       clearTimeout(timeoutId);
@@ -270,7 +286,7 @@ export async function fetchStreetRealGeometry(
  */
 export async function batchFetchStreetGeometries(
   summaries: { street: string; neighborhood?: string; clientCoordinates: [number, number][] }[],
-  city?: string
+  city?: string,
 ): Promise<Record<string, StreetGeometryData>> {
   const map: Record<string, StreetGeometryData> = {};
 
@@ -278,7 +294,12 @@ export async function batchFetchStreetGeometries(
   for (const item of summaries) {
     if (!item.street || item.street === "Sem Rua") continue;
     try {
-      const geom = await fetchStreetRealGeometry(item.street, item.neighborhood, city, item.clientCoordinates);
+      const geom = await fetchStreetRealGeometry(
+        item.street,
+        item.neighborhood,
+        city,
+        item.clientCoordinates,
+      );
       if (geom.status === "found" && geom.segments.length > 0) {
         map[item.street] = geom;
       }

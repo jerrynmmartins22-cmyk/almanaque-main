@@ -2,187 +2,216 @@ import type { ClientData } from "@/types/olt";
 
 /**
  * Utilitário de Normalização e Clusterização Inteligente de Ruas para Técnicos FTTH
- * 
+ *
  * Unifica variações cadastrais do ERP/TOPSAPP como:
  * - "Rua Vereador Sebastiao Lisboa"
  * - "Rua Vereador Sebastiao Lisboa de Andrade"
  * - "Rua Vereador Sebastiao Lisboa de Andrad" (truncado por limite de caracteres)
  * - "R. Ver. Sebastiao Lisboa" (abreviações de títulos e prefixos)
- * 
+ *
  * Permite que clientes na mesma via física fiquem agrupados juntos, mantendo a
  * continuidade do posteamento e viabilizando o diagnóstico de degrau de atenuação real.
  */
 
 // Prefixos comuns de logradouros brasileiros
 export const PREFIX_MAP: Record<string, string> = {
-  "R": "Rua",
+  R: "Rua",
   "R.": "Rua",
-  "RUA": "Rua",
-  "AV": "Av.",
+  RUA: "Rua",
+  AV: "Av.",
   "AV.": "Av.",
-  "AVENIDA": "Av.",
-  "TV": "Tv.",
+  AVENIDA: "Av.",
+  TV: "Tv.",
   "TV.": "Tv.",
-  "TRAV": "Tv.",
+  TRAV: "Tv.",
   "TRAV.": "Tv.",
-  "TRAVESSA": "Tv.",
-  "AL": "Al.",
+  TRAVESSA: "Tv.",
+  AL: "Al.",
   "AL.": "Al.",
-  "ALAMEDA": "Al.",
-  "ROD": "Rod.",
+  ALAMEDA: "Al.",
+  ROD: "Rod.",
   "ROD.": "Rod.",
-  "RODOVIA": "Rod.",
-  "ESTR": "Estrada",
+  RODOVIA: "Rod.",
+  ESTR: "Estrada",
   "ESTR.": "Estrada",
-  "ESTRADA": "Estrada",
-  "PCA": "Praça",
+  ESTRADA: "Estrada",
+  PCA: "Praça",
   "PCA.": "Praça",
-  "PÇA": "Praça",
+  PÇA: "Praça",
   "PÇA.": "Praça",
-  "PRACA": "Praça",
-  "PRAÇA": "Praça",
-  "VIELA": "Viela",
-  "VL": "Vila",
+  PRACA: "Praça",
+  PRAÇA: "Praça",
+  VIELA: "Viela",
+  VL: "Vila",
   "VL.": "Vila",
-  "VILA": "Vila",
-  "COND": "Condomínio",
+  VILA: "Vila",
+  COND: "Condomínio",
   "COND.": "Condomínio",
-  "CONDOMINIO": "Condomínio",
-  "CONDOMÍNIO": "Condomínio",
-  "PQ": "Parque",
+  CONDOMINIO: "Condomínio",
+  CONDOMÍNIO: "Condomínio",
+  PQ: "Parque",
   "PQ.": "Parque",
-  "PARQUE": "Parque",
-  "LOT": "Loteamento",
+  PARQUE: "Parque",
+  LOT: "Loteamento",
   "LOT.": "Loteamento",
-  "LOTEAMENTO": "Loteamento",
+  LOTEAMENTO: "Loteamento",
 };
 
 // Títulos e honoríficos comuns em logradouros no Brasil
 export const TITLE_MAP: Record<string, string> = {
-  "VER": "VEREADOR",
+  VER: "VEREADOR",
   "VER.": "VEREADOR",
-  "VEREADOR": "VEREADOR",
-  "VERA": "VEREADORA",
+  VEREADOR: "VEREADOR",
+  VERA: "VEREADORA",
   "VERA.": "VEREADORA",
-  "VEREADORA": "VEREADORA",
-  "DR": "DOUTOR",
+  VEREADORA: "VEREADORA",
+  DR: "DOUTOR",
   "DR.": "DOUTOR",
-  "DOUTOR": "DOUTOR",
-  "DRA": "DOUTORA",
+  DOUTOR: "DOUTOR",
+  DRA: "DOUTORA",
   "DRA.": "DOUTORA",
-  "DOUTORA": "DOUTORA",
-  "PROF": "PROFESSOR",
+  DOUTORA: "DOUTORA",
+  PROF: "PROFESSOR",
   "PROF.": "PROFESSOR",
-  "PROFESSOR": "PROFESSOR",
-  "PROFA": "PROFESSORA",
+  PROFESSOR: "PROFESSOR",
+  PROFA: "PROFESSORA",
   "PROFA.": "PROFESSORA",
-  "PROFESSORA": "PROFESSORA",
-  "PREF": "PREFEITO",
+  PROFESSORA: "PROFESSORA",
+  PREF: "PREFEITO",
   "PREF.": "PREFEITO",
-  "PREFEITO": "PREFEITO",
-  "CEL": "CORONEL",
+  PREFEITO: "PREFEITO",
+  CEL: "CORONEL",
   "CEL.": "CORONEL",
-  "CORONEL": "CORONEL",
-  "GEN": "GENERAL",
+  CORONEL: "CORONEL",
+  GEN: "GENERAL",
   "GEN.": "GENERAL",
-  "GAL": "GENERAL",
+  GAL: "GENERAL",
   "GAL.": "GENERAL",
-  "GENERAL": "GENERAL",
-  "MAL": "MARECHAL",
+  GENERAL: "GENERAL",
+  MAL: "MARECHAL",
   "MAL.": "MARECHAL",
-  "MARECHAL": "MARECHAL",
-  "DEP": "DEPUTADO",
+  MARECHAL: "MARECHAL",
+  DEP: "DEPUTADO",
   "DEP.": "DEPUTADO",
-  "DEPUTADO": "DEPUTADO",
-  "GOV": "GOVERNADOR",
+  DEPUTADO: "DEPUTADO",
+  GOV: "GOVERNADOR",
   "GOV.": "GOVERNADOR",
-  "GOVERNADOR": "GOVERNADOR",
-  "SGT": "SARGENTO",
+  GOVERNADOR: "GOVERNADOR",
+  SGT: "SARGENTO",
   "SGT.": "SARGENTO",
-  "SARGENTO": "SARGENTO",
-  "CAP": "CAPITAO",
+  SARGENTO: "SARGENTO",
+  CAP: "CAPITAO",
   "CAP.": "CAPITAO",
-  "CAPITAO": "CAPITAO",
-  "CAPITÃO": "CAPITAO",
-  "TEN": "TENENTE",
+  CAPITAO: "CAPITAO",
+  CAPITÃO: "CAPITAO",
+  TEN: "TENENTE",
   "TEN.": "TENENTE",
-  "TENENTE": "TENENTE",
-  "MAJ": "MAJOR",
+  TENENTE: "TENENTE",
+  MAJ: "MAJOR",
   "MAJ.": "MAJOR",
-  "MAJOR": "MAJOR",
-  "COM": "COMENDADOR",
+  MAJOR: "MAJOR",
+  COM: "COMENDADOR",
   "COM.": "COMENDADOR",
-  "COMENDADOR": "COMENDADOR",
-  "PE": "PADRE",
+  COMENDADOR: "COMENDADOR",
+  PE: "PADRE",
   "PE.": "PADRE",
-  "PADRE": "PADRE",
-  "DOM": "DOM",
-  "D": "DOM",
+  PADRE: "PADRE",
+  DOM: "DOM",
+  D: "DOM",
   "D.": "DOM",
-  "STA": "SANTA",
+  STA: "SANTA",
   "STA.": "SANTA",
-  "SANTA": "SANTA",
-  "STO": "SANTO",
+  SANTA: "SANTA",
+  STO: "SANTO",
   "STO.": "SANTO",
-  "SANTO": "SANTO",
-  "SAO": "SAO",
-  "SÃO": "SAO",
-  "S": "SAO",
+  SANTO: "SANTO",
+  SAO: "SAO",
+  SÃO: "SAO",
+  S: "SAO",
   "S.": "SAO",
-  "ENG": "ENGENHEIRO",
+  ENG: "ENGENHEIRO",
   "ENG.": "ENGENHEIRO",
-  "ENGENHEIRO": "ENGENHEIRO",
-  "ARQ": "ARQUITETO",
+  ENGENHEIRO: "ENGENHEIRO",
+  ARQ: "ARQUITETO",
   "ARQ.": "ARQUITETO",
-  "ARQUITETO": "ARQUITETO",
-  "MIN": "MINISTRO",
+  ARQUITETO: "ARQUITETO",
+  MIN: "MINISTRO",
   "MIN.": "MINISTRO",
-  "MINISTRO": "MINISTRO",
-  "DES": "DESEMBARGADOR",
+  MINISTRO: "MINISTRO",
+  DES: "DESEMBARGADOR",
   "DES.": "DESEMBARGADOR",
-  "DESEMBARGADOR": "DESEMBARGADOR",
-  "PRES": "PRESIDENTE",
+  DESEMBARGADOR: "DESEMBARGADOR",
+  PRES: "PRESIDENTE",
   "PRES.": "PRESIDENTE",
-  "PRESIDENTE": "PRESIDENTE",
+  PRESIDENTE: "PRESIDENTE",
 };
 
 // Normalização de números ordinais/extenso comuns em ruas
 export const NUMBER_WORDS_MAP: Record<string, string> = {
-  "PRIMEIRO": "1",
+  PRIMEIRO: "1",
   "1O": "1",
   "1A": "1",
-  "SEGUNDO": "2",
+  SEGUNDO: "2",
   "2O": "2",
   "2A": "2",
-  "TERCEIRO": "3",
+  TERCEIRO: "3",
   "3O": "3",
   "3A": "3",
-  "QUARTO": "4",
-  "QUINTO": "5",
-  "SEXTO": "6",
-  "SETIMO": "7",
-  "SÉTIMO": "7",
-  "SETE": "7",
-  "OITAVO": "8",
-  "OITO": "8",
-  "NONO": "9",
-  "NOVE": "9",
-  "DECIMO": "10",
-  "DÉCIMO": "10",
-  "DEZ": "10",
-  "QUINZE": "15",
-  "XV": "15",
-  "VINTE": "20",
-  "XX": "20",
+  QUARTO: "4",
+  QUINTO: "5",
+  SEXTO: "6",
+  SETIMO: "7",
+  SÉTIMO: "7",
+  SETE: "7",
+  OITAVO: "8",
+  OITO: "8",
+  NONO: "9",
+  NOVE: "9",
+  DECIMO: "10",
+  DÉCIMO: "10",
+  DEZ: "10",
+  QUINZE: "15",
+  XV: "15",
+  VINTE: "20",
+  XX: "20",
 };
 
 // Preposições e artigos que não adicionam valor semântico discriminante
 const STOP_WORDS = new Set([
-  "DE", "DA", "DO", "DAS", "DOS", "E", "EM", "NA", "NO", "NAS", "NOS", "COM", "PARA", "A", "O", "AS", "OS"
+  "DE",
+  "DA",
+  "DO",
+  "DAS",
+  "DOS",
+  "E",
+  "EM",
+  "NA",
+  "NO",
+  "NAS",
+  "NOS",
+  "COM",
+  "PARA",
+  "A",
+  "O",
+  "AS",
+  "OS",
 ]);
 
 // Palavras que devem permanecer minúsculas no formatStreetForDisplay
-const LOWERCASE_WORDS = new Set(["de", "da", "do", "das", "dos", "e", "em", "na", "no", "nas", "nos", "com"]);
+const LOWERCASE_WORDS = new Set([
+  "de",
+  "da",
+  "do",
+  "das",
+  "dos",
+  "e",
+  "em",
+  "na",
+  "no",
+  "nas",
+  "nos",
+  "com",
+]);
 
 /**
  * Remove acentos e caracteres especiais para comparação canônica
@@ -265,7 +294,10 @@ export function tokensMatch(t1: string, t2: string): boolean {
         if (diffs > 1) return false;
         if (t1.length > t2.length) i++;
         else if (t2.length > t1.length) j++;
-        else { i++; j++; }
+        else {
+          i++;
+          j++;
+        }
       } else {
         i++;
         j++;
@@ -284,7 +316,7 @@ export function areStreetTokensEquivalent(
   tokensA: string[],
   tokensB: string[],
   prefixA = "",
-  prefixB = ""
+  prefixB = "",
 ): boolean {
   if (tokensA.length === 0 || tokensB.length === 0) return false;
 
@@ -295,7 +327,8 @@ export function areStreetTokensEquivalent(
     if (isRodoviaA !== isRodoviaB) return false;
   }
 
-  const [shorter, longer] = tokensA.length <= tokensB.length ? [tokensA, tokensB] : [tokensB, tokensA];
+  const [shorter, longer] =
+    tokensA.length <= tokensB.length ? [tokensA, tokensB] : [tokensB, tokensA];
 
   // Caso 1: Rua de palavra única (ex: "Rua Amazonas", "Rua 1", "Rua A")
   if (shorter.length === 1) {
@@ -354,7 +387,7 @@ export function isMoreCompleteStreet(
   candDisplay: string,
   candTokens: string[],
   currDisplay: string,
-  currTokens: string[]
+  currTokens: string[],
 ): boolean {
   // 1. Maior número de tokens significativos
   if (candTokens.length > currTokens.length) return true;
@@ -394,7 +427,7 @@ export interface StreetCluster<T = unknown> {
  */
 export function clusterItemsByStreet<T>(
   items: T[],
-  getStreet: (item: T) => string | undefined
+  getStreet: (item: T) => string | undefined,
 ): StreetCluster<T>[] {
   const clusters: StreetCluster<T>[] = [];
 
@@ -441,7 +474,14 @@ export function clusterItemsByStreet<T>(
       }
 
       // Se a nova representação de rua for mais rica/completa, adota para o grupo todo
-      if (isMoreCompleteStreet(displayStreet, tokens, matchedCluster.displayStreet, matchedCluster.tokens)) {
+      if (
+        isMoreCompleteStreet(
+          displayStreet,
+          tokens,
+          matchedCluster.displayStreet,
+          matchedCluster.tokens,
+        )
+      ) {
         matchedCluster.displayStreet = displayStreet;
         matchedCluster.tokens = tokens;
         matchedCluster.canonicalKey = canonicalKey;
@@ -469,8 +509,8 @@ export function clusterItemsByStreet<T>(
 export function getCanonicalStreetKey(rawStreet: string): string {
   if (!rawStreet) return "ENDERECO NAO IDENTIFICADO";
 
-  let clean = removeAccents(rawStreet.toUpperCase().trim())
-    .replace(/[.,;:\-_/\\#]/g, " ")
+  const clean = removeAccents(rawStreet.toUpperCase().trim())
+    .replace(/[.,;:_/\\#-]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -492,10 +532,7 @@ export function getCanonicalStreetKey(rawStreet: string): string {
 export function formatStreetForDisplay(rawStreet: string): string {
   if (!rawStreet || !rawStreet.trim()) return "Endereço Não Identificado";
 
-  const clean = rawStreet
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/[;,]/g, " ");
+  const clean = rawStreet.trim().replace(/\s+/g, " ").replace(/[;,]/g, " ");
 
   const parts = clean.split(" ");
   if (parts.length === 0) return rawStreet;
@@ -564,7 +601,7 @@ export interface AddressPoint {
  */
 export function extractBaseNumber(rawNumber: string): { baseNumber: string; complement: string } {
   if (!rawNumber) return { baseNumber: "S/N", complement: "" };
-  const clean = rawNumber.trim().replace(/^N[º°\.\s]*/i, "");
+  const clean = rawNumber.trim().replace(/^N[º°.\s]*/i, "");
   if (!clean || /^(SN|S\/N|0)$/i.test(clean)) {
     return { baseNumber: "S/N", complement: "" };
   }
@@ -586,7 +623,10 @@ export function extractBaseNumber(rawNumber: string): { baseNumber: string; comp
 export function groupClientsByAddressPoint(clients: ClientData[]): AddressPoint[] {
   if (!clients || clients.length === 0) return [];
 
-  const map = new Map<string, { baseNumber: string; displayNumber: string; isSn: boolean; clients: ClientData[] }>();
+  const map = new Map<
+    string,
+    { baseNumber: string; displayNumber: string; isSn: boolean; clients: ClientData[] }
+  >();
 
   clients.forEach((c) => {
     const { baseNumber } = extractBaseNumber(c.number || "");
@@ -597,9 +637,9 @@ export function groupClientsByAddressPoint(clients: ClientData[]): AddressPoint[
     if (!map.has(key)) {
       map.set(key, {
         baseNumber,
-        displayNumber: baseNumber !== "S/N" ? baseNumber : (c.number || "S/N"),
+        displayNumber: baseNumber !== "S/N" ? baseNumber : c.number || "S/N",
         isSn,
-        clients: []
+        clients: [],
       });
     }
     map.get(key)!.clients.push(c);
@@ -635,7 +675,9 @@ export function groupClientsByAddressPoint(clients: ClientData[]): AddressPoint[
       return rx !== 0 && rx >= -23;
     }).length;
 
-    const offlineCount = list.filter((c) => c.status !== "ON LINE" || (c.onuRxPower === 0 && c.oltReceivePower === 0)).length;
+    const offlineCount = list.filter(
+      (c) => c.status !== "ON LINE" || (c.onuRxPower === 0 && c.oltReceivePower === 0),
+    ).length;
 
     let buildingStatus: AddressPoint["buildingStatus"] = undefined;
     let buildingDiagnostic: AddressPoint["buildingDiagnostic"] = undefined;
@@ -647,26 +689,30 @@ export function groupClientsByAddressPoint(clients: ClientData[]): AddressPoint[
         buildingDiagnostic = {
           title: `Todos os ${total} aptos sem sinal (LOS)`,
           description: `Nenhum cliente do condomínio nº ${group.displayNumber} está recebendo sinal óptico. Suspeita de corte/rompimento no cabo drop que alimenta o prédio ou na porta da CTO externa.`,
-          action: "Subir no poste externo e verificar o cabo drop de alimentação que entra no condomínio.",
-          severity: "critical"
+          action:
+            "Subir no poste externo e verificar o cabo drop de alimentação que entra no condomínio.",
+          severity: "critical",
         };
       } else if (criticalCount + offlineCount === total) {
         buildingStatus = "BUILDING_FAILURE";
         buildingDiagnostic = {
           title: `Alimentação geral do condomínio com atenuação severa`,
           description: `Todos os ${total} apartamentos do prédio nº ${group.displayNumber} apresentam sinal crítico (< -27 dBm) ou queda.`,
-          action: "Verificar a caixa geral de emenda interna do prédio (CDO/TAR) ou conector na CTO externa.",
-          severity: "critical"
+          action:
+            "Verificar a caixa geral de emenda interna do prédio (CDO/TAR) ou conector na CTO externa.",
+          severity: "critical",
         };
       } else if (criticalCount > 0 || offlineCount > 0) {
         const goodRxList = validRx.filter((r) => r >= -26.9);
-        const avgGood = goodRxList.length > 0 ? goodRxList.reduce((a, b) => a + b, 0) / goodRxList.length : avgRx;
+        const avgGood =
+          goodRxList.length > 0 ? goodRxList.reduce((a, b) => a + b, 0) / goodRxList.length : avgRx;
         buildingStatus = "PARTIAL_DEFECT";
         buildingDiagnostic = {
           title: `Prumada OK · Atenuação interna de apartamento`,
           description: `No prédio nº ${group.displayNumber}, há apartamentos funcionando perfeitamente (sinal de ${avgGood.toFixed(1)} dBm) e ${criticalCount + offlineCount} com defeito. A luz chega forte ao prédio; a falha é interna ao apartamento atenuado.`,
-          action: "Não mexer no poste da rua! Verificar a caixa de distribuição do andar (shaft) ou cabo interno e conector do apartamento com problema.",
-          severity: "warning"
+          action:
+            "Não mexer no poste da rua! Verificar a caixa de distribuição do andar (shaft) ou cabo interno e conector do apartamento com problema.",
+          severity: "warning",
         };
       } else {
         buildingStatus = "HEALTHY";
@@ -674,7 +720,7 @@ export function groupClientsByAddressPoint(clients: ClientData[]): AddressPoint[
           title: `Condomínio Saudável (${total} apartamentos)`,
           description: `Todos os ${total} apartamentos do condomínio estão com potência óptica estabilizada (média: ${avgRx.toFixed(1)} dBm).`,
           action: "Nenhuma ação necessária na estrutura deste prédio.",
-          severity: "ok"
+          severity: "ok",
         };
       }
     }
@@ -694,7 +740,7 @@ export function groupClientsByAddressPoint(clients: ClientData[]): AddressPoint[
       goodCount,
       offlineCount,
       buildingStatus,
-      buildingDiagnostic
+      buildingDiagnostic,
     });
   }
 

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/noc/StatusBadge";
 import { OpticalPowerGauge } from "@/components/noc/OpticalPowerGauge";
 import { setClientManualGps } from "@/services/geocodingService";
+import { isAuthenticated } from "@/lib/auth";
 import { toast } from "sonner";
 import {
   X,
@@ -77,11 +78,24 @@ export function ClientMapDrawer({
       async (pos) => {
         try {
           const { latitude: curLat, longitude: curLng } = pos.coords;
-          const updated = await setClientManualGps(activeAnalysis, client.id, curLat, curLng, cityName);
+          const updated = await setClientManualGps(
+            activeAnalysis,
+            client.id,
+            curLat,
+            curLng,
+            cityName,
+          );
+          const signedIn = await isAuthenticated();
           if (onAnalysisUpdated) {
             onAnalysisUpdated(updated);
           }
-          toast.success("Localização GPS do técnico gravada com sucesso para este cliente!");
+          if (signedIn) {
+            toast.success("Localização GPS do técnico gravada com sucesso para este cliente!");
+          } else {
+            toast.warning(
+              "Coordenada aplicada só neste aparelho. Entre com sua conta para gravar no servidor.",
+            );
+          }
         } catch (err) {
           toast.error("Erro ao salvar coordenada GPS.");
         } finally {
@@ -92,7 +106,7 @@ export function ClientMapDrawer({
         setIsUpdatingGps(false);
         toast.error("Permissão de GPS negada ou sinal indisponível.");
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 10000 },
     );
   };
 
@@ -142,7 +156,9 @@ export function ClientMapDrawer({
         {/* STATUS OPERACIONAL E SINAL ÓPTICO */}
         <div className="p-3 bg-slate-950 rounded-2xl border border-slate-800/80 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Estado da Conexão</span>
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Estado da Conexão
+            </span>
             <StatusBadge status={client.status} />
           </div>
 
@@ -168,7 +184,11 @@ export function ClientMapDrawer({
               onClick={() => copyToClipboard(fullAddress, "Endereço")}
               className="text-slate-400 hover:text-emerald-400 flex items-center gap-1 font-mono text-[10px] uppercase font-bold"
             >
-              {copiedField === "Endereço" ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+              {copiedField === "Endereço" ? (
+                <Check className="h-3 w-3 text-emerald-400" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
               Copiar
             </button>
           </div>
@@ -177,10 +197,18 @@ export function ClientMapDrawer({
             <div className="font-extrabold text-sm text-white">
               {client.street}, Nº {client.number || "S/N"}
             </div>
-            {client.neighborhood && <div className="text-slate-300 font-medium">Bairro: {client.neighborhood}</div>}
-            {client.reference && <div className="text-amber-300 font-semibold">Ref: {client.reference}</div>}
+            {client.neighborhood && (
+              <div className="text-slate-300 font-medium">Bairro: {client.neighborhood}</div>
+            )}
+            {client.reference && (
+              <div className="text-amber-300 font-semibold">Ref: {client.reference}</div>
+            )}
             {cityName && <div className="text-slate-400">Cidade: {cityName}</div>}
-            {client.serviceCode && <div className="text-slate-400 font-mono">Código de Serviço: #{client.serviceCode}</div>}
+            {client.serviceCode && (
+              <div className="text-slate-400 font-mono">
+                Código de Serviço: #{client.serviceCode}
+              </div>
+            )}
           </div>
         </div>
 
@@ -194,7 +222,11 @@ export function ClientMapDrawer({
             <div className="p-2 rounded-xl bg-slate-900 border border-slate-800/80">
               <span className="text-[10px] text-slate-400 block uppercase">OLT / PON</span>
               <span className="font-bold text-white">
-                {client.oltInfo ? `${client.oltInfo.name} · S${client.oltInfo.slot}/P${client.oltInfo.pon}` : activeAnalysis ? `${activeAnalysis.oltName} · S${activeAnalysis.slot}/P${activeAnalysis.pon}` : "—"}
+                {client.oltInfo
+                  ? `${client.oltInfo.name} · S${client.oltInfo.slot}/P${client.oltInfo.pon}`
+                  : activeAnalysis
+                    ? `${activeAnalysis.oltName} · S${activeAnalysis.slot}/P${activeAnalysis.pon}`
+                    : "—"}
               </span>
             </div>
 
@@ -205,14 +237,22 @@ export function ClientMapDrawer({
 
             <div className="p-2 rounded-xl bg-slate-900 border border-slate-800/80">
               <span className="text-[10px] text-slate-400 block uppercase">CTO / Porta</span>
-              <span className="font-bold text-white">{client.cto ? `${client.cto} ${client.ctoPort ? `· P${client.ctoPort}` : ""}` : "CTO no Poste"}</span>
+              <span className="font-bold text-white">
+                {client.cto
+                  ? `${client.cto} ${client.ctoPort ? `· P${client.ctoPort}` : ""}`
+                  : "CTO no Poste"}
+              </span>
             </div>
 
             <div className="p-2 rounded-xl bg-slate-900 border border-slate-800/80">
               <span className="text-[10px] text-slate-400 block uppercase">Distância OLT</span>
               <span className="font-bold text-sky-400 flex items-center gap-1">
                 <Ruler className="h-3 w-3" />
-                {client.distance != null && client.distance > 0 ? (client.distance >= 1000 ? `${(client.distance / 1000).toFixed(2)} km` : `${client.distance} m`) : "—"}
+                {client.distance != null && client.distance > 0
+                  ? client.distance >= 1000
+                    ? `${(client.distance / 1000).toFixed(2)} km`
+                    : `${client.distance} m`
+                  : "—"}
               </span>
             </div>
           </div>
@@ -220,8 +260,12 @@ export function ClientMapDrawer({
           {client.ppoe && (
             <div className="p-2 rounded-xl bg-slate-900 border border-slate-800/80 flex items-center justify-between">
               <div className="min-w-0">
-                <span className="text-[10px] text-slate-400 block uppercase font-mono">Login PPPoE</span>
-                <span className="font-mono font-bold text-slate-100 truncate block">{client.ppoe}</span>
+                <span className="text-[10px] text-slate-400 block uppercase font-mono">
+                  Login PPPoE
+                </span>
+                <span className="font-mono font-bold text-slate-100 truncate block">
+                  {client.ppoe}
+                </span>
               </div>
               <Button
                 variant="outline"
@@ -229,7 +273,11 @@ export function ClientMapDrawer({
                 onClick={() => copyToClipboard(client.ppoe, "Login PPPoE")}
                 className="h-8 text-xs gap-1 border-slate-700 bg-slate-800 text-slate-200"
               >
-                {copiedField === "Login PPPoE" ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedField === "Login PPPoE" ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
                 Copiar
               </Button>
             </div>
@@ -237,9 +285,21 @@ export function ClientMapDrawer({
 
           {(client.serial || client.mac) && (
             <div className="text-[11px] text-slate-400 font-mono space-y-0.5 pt-1">
-              {client.serial && <div>Serial: <span className="text-slate-300 font-semibold">{client.serial}</span></div>}
-              {client.mac && <div>MAC: <span className="text-slate-300">{client.mac}</span></div>}
-              {client.onuModel && <div>Modelo: <span className="text-slate-300">{client.onuModel}</span></div>}
+              {client.serial && (
+                <div>
+                  Serial: <span className="text-slate-300 font-semibold">{client.serial}</span>
+                </div>
+              )}
+              {client.mac && (
+                <div>
+                  MAC: <span className="text-slate-300">{client.mac}</span>
+                </div>
+              )}
+              {client.onuModel && (
+                <div>
+                  Modelo: <span className="text-slate-300">{client.onuModel}</span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -253,19 +313,25 @@ export function ClientMapDrawer({
           <div className="grid grid-cols-2 gap-2 text-xs font-mono">
             <div className="p-2 rounded-xl bg-slate-900 border border-slate-800">
               <span className="text-[10px] text-slate-400 block">RX OLT (Upstream)</span>
-              <span className="font-bold text-slate-100">{client.oltReceivePower ? `${client.oltReceivePower.toFixed(2)} dBm` : "—"}</span>
+              <span className="font-bold text-slate-100">
+                {client.oltReceivePower ? `${client.oltReceivePower.toFixed(2)} dBm` : "—"}
+              </span>
             </div>
 
             <div className="p-2 rounded-xl bg-slate-900 border border-slate-800">
               <span className="text-[10px] text-slate-400 block">TX ONU</span>
-              <span className="font-bold text-slate-100">{client.onuTxPower ? `${client.onuTxPower.toFixed(2)} dBm` : "—"}</span>
+              <span className="font-bold text-slate-100">
+                {client.onuTxPower ? `${client.onuTxPower.toFixed(2)} dBm` : "—"}
+              </span>
             </div>
 
             <div className="p-2 rounded-xl bg-slate-900 border border-slate-800">
               <span className="text-[10px] text-slate-400 block flex items-center gap-1">
                 <Thermometer className="h-3 w-3 text-orange-400" /> Temperatura
               </span>
-              <span className={`font-bold ${client.temperature > 55 ? "text-rose-400" : "text-slate-100"}`}>
+              <span
+                className={`font-bold ${client.temperature > 55 ? "text-rose-400" : "text-slate-100"}`}
+              >
                 {client.temperature ? `${client.temperature.toFixed(1)} °C` : "—"}
               </span>
             </div>
@@ -274,7 +340,9 @@ export function ClientMapDrawer({
               <span className="text-[10px] text-slate-400 block flex items-center gap-1">
                 <Zap className="h-3 w-3 text-amber-400" /> Corrente BIAS
               </span>
-              <span className={`font-bold ${client.biasCurrent > 40 ? "text-rose-400" : "text-slate-100"}`}>
+              <span
+                className={`font-bold ${client.biasCurrent > 40 ? "text-rose-400" : "text-slate-100"}`}
+              >
                 {client.biasCurrent ? `${client.biasCurrent.toFixed(1)} mA` : "—"}
               </span>
             </div>

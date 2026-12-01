@@ -1,18 +1,18 @@
 import { useState, useMemo, useEffect } from "react";
-import { 
-  Search, 
-  MapPin, 
-  Server, 
-  Power, 
-  ExternalLink, 
-  ShieldAlert, 
-  CheckCircle2, 
-  User, 
-  Wifi, 
-  Radio, 
+import {
+  Search,
+  MapPin,
+  Server,
+  Power,
+  ExternalLink,
+  ShieldAlert,
+  CheckCircle2,
+  User,
+  Wifi,
+  Radio,
   X,
   Layers,
-  ArrowRight
+  ArrowRight,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -20,11 +20,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { City, Analysis, ClientData } from "@/types/olt";
 import { OpticalPowerGauge } from "./OpticalPowerGauge";
-import { 
-  formatStreetForDisplay, 
-  areStreetsEquivalent, 
-  isMoreCompleteStreet, 
-  tokenizeStreet 
+import {
+  formatStreetForDisplay,
+  areStreetsEquivalent,
+  isMoreCompleteStreet,
+  tokenizeStreet,
 } from "@/utils/street-normalizer";
 
 interface Props {
@@ -115,16 +115,15 @@ export function GlobalSearchDialog({
         const cNum = client.number || "";
         const rx = client.onuRxPower || client.oltReceivePower || 0;
 
-        const matchesClient = 
+        const matchesClient =
           cName.toLowerCase().includes(q) ||
           cPpoe.toLowerCase().includes(q) ||
           cMac.toLowerCase().includes(q) ||
           cSerial.toLowerCase().includes(q) ||
           cNum.includes(q);
 
-        const matchesStreet = 
-          cStreet.toLowerCase().includes(q) ||
-          cNeighborhood.toLowerCase().includes(q);
+        const matchesStreet =
+          cStreet.toLowerCase().includes(q) || cNeighborhood.toLowerCase().includes(q);
 
         // Agrupamento por rua para resultados de vias (tolerante a variações cadastrais)
         if (matchesStreet && cStreet) {
@@ -145,7 +144,8 @@ export function GlobalSearchDialog({
             existing.clientCount++;
             if (isCritical) existing.criticalCount++;
             if (rx !== 0) {
-              existing.avgRx = (existing.avgRx * (existing.clientCount - 1) + rx) / existing.clientCount;
+              existing.avgRx =
+                (existing.avgRx * (existing.clientCount - 1) + rx) / existing.clientCount;
             }
             const tC = tokenizeStreet(cStreet);
             const tE = tokenizeStreet(existing.street);
@@ -220,7 +220,10 @@ export function GlobalSearchDialog({
             <div>
               <DialogTitle className="text-sm font-bold text-white flex items-center gap-2">
                 Busca Global na Rede FTTH
-                <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-emerald-500/40 text-emerald-400 font-mono">
+                <Badge
+                  variant="outline"
+                  className="text-[9px] px-1.5 py-0 border-emerald-500/40 text-emerald-400 font-mono"
+                >
                   TODA A REDE
                 </Badge>
               </DialogTitle>
@@ -254,14 +257,18 @@ export function GlobalSearchDialog({
           {!query.trim() || query.length < 2 ? (
             <div className="py-12 text-center text-xs text-slate-500 space-y-1.5">
               <Radio className="h-8 w-8 mx-auto text-slate-600 mb-1" />
-              <p className="font-semibold text-slate-400">Digite pelo menos 2 caracteres para pesquisar</p>
+              <p className="font-semibold text-slate-400">
+                Digite pelo menos 2 caracteres para pesquisar
+              </p>
               <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
-                Localize instantaneamente em qual OLT e porta PON está conectado qualquer cliente ou rua da cidade.
+                Localize instantaneamente em qual OLT e porta PON está conectado qualquer cliente ou
+                rua da cidade.
               </p>
             </div>
           ) : streetsResults.length === 0 && clientsResults.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-500">
-              Nenhum resultado encontrado para &quot;<strong className="text-white">{query}</strong>&quot;.
+              Nenhum resultado encontrado para &quot;<strong className="text-white">{query}</strong>
+              &quot;.
             </div>
           ) : (
             <>
@@ -275,7 +282,9 @@ export function GlobalSearchDialog({
                     {streetsResults.map((item, idx) => (
                       <button
                         key={idx}
-                        onClick={() => handleSelect(item.cityId, item.oltId, item.portId, item.street)}
+                        onClick={() =>
+                          handleSelect(item.cityId, item.oltId, item.portId, item.street)
+                        }
                         className="w-full text-left p-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-850 border border-slate-800 hover:border-emerald-500/50 transition-all flex items-center justify-between gap-2 group"
                       >
                         <div className="min-w-0">
@@ -284,7 +293,10 @@ export function GlobalSearchDialog({
                               {item.street}
                             </span>
                             {item.criticalCount > 0 && (
-                              <Badge variant="outline" className="text-[9px] px-1 py-0 border-rose-500/40 text-rose-400 bg-rose-950/20">
+                              <Badge
+                                variant="outline"
+                                className="text-[9px] px-1 py-0 border-rose-500/40 text-rose-400 bg-rose-950/20"
+                              >
                                 {item.criticalCount} atenuados
                               </Badge>
                             )}
@@ -294,7 +306,9 @@ export function GlobalSearchDialog({
                             <span>•</span>
                             <span className="text-slate-300 font-semibold">{item.oltName}</span>
                             <span>•</span>
-                            <span className="text-emerald-400">S{item.slot}/P{item.pon}</span>
+                            <span className="text-emerald-400">
+                              S{item.slot}/P{item.pon}
+                            </span>
                             <span>•</span>
                             <span>{item.clientCount} casas</span>
                           </div>
@@ -324,7 +338,9 @@ export function GlobalSearchDialog({
                       return (
                         <button
                           key={item.id}
-                          onClick={() => handleSelect(item.cityId, item.oltId, item.portId, item.street)}
+                          onClick={() =>
+                            handleSelect(item.cityId, item.oltId, item.portId, item.street)
+                          }
                           className="w-full text-left p-2.5 rounded-xl bg-slate-900/60 hover:bg-slate-850 border border-slate-800 hover:border-sky-500/50 transition-all flex items-center justify-between gap-3 group"
                         >
                           <div className="min-w-0 flex-1">
@@ -334,10 +350,13 @@ export function GlobalSearchDialog({
                               </span>
                             </div>
                             <p className="text-[11px] text-slate-300 truncate mt-0.5">
-                              {item.street}, Nº {item.number || "S/N"} {item.neighborhood ? `(${item.neighborhood})` : ""}
+                              {item.street}, Nº {item.number || "S/N"}{" "}
+                              {item.neighborhood ? `(${item.neighborhood})` : ""}
                             </p>
                             <div className="text-[10px] text-slate-400 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
-                              <span>{item.oltName} (PON {item.pon})</span>
+                              <span>
+                                {item.oltName} (PON {item.pon})
+                              </span>
                               {item.ppoe && <span>• {item.ppoe}</span>}
                               {item.mac && <span>• {item.mac}</span>}
                             </div>

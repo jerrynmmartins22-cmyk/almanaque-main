@@ -1,5 +1,14 @@
 import type { OutageCluster, StreetGeometryData } from "@/types/gis";
-import { ShieldAlert, CheckCircle2, AlertTriangle, MapPin, Eye, ChevronRight, Route, AlertCircle } from "lucide-react";
+import {
+  ShieldAlert,
+  CheckCircle2,
+  AlertTriangle,
+  MapPin,
+  Eye,
+  ChevronRight,
+  Route,
+  AlertCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface MapSummaryBarProps {
@@ -45,16 +54,28 @@ export function MapSummaryBar({
                   Concentração de Falha Coletiva
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold">
-                  {topOutage.offlineCount} de {topOutage.totalInGroup} OFF ({topOutage.percentageOffline}%)
+                  {topOutage.offlineCount} de {topOutage.totalInGroup} OFF (
+                  {topOutage.percentageOffline}%)
                 </span>
               </div>
               <p className="text-xs text-rose-200/90 leading-snug">
-                Detectada alta concentração de clientes sem luz na <strong>{topOutage.street}</strong>.
+                Detectada alta concentração de clientes sem luz na{" "}
+                <strong>{topOutage.street}</strong>.
                 {topOutage.sharedPon && (
-                  <span> Todos compartilham a OLT <strong>{topOutage.sharedPon.olt} (PON {topOutage.sharedPon.pon})</strong>. Possível rompimento de cabo tronco ou fusão atenuada.</span>
+                  <span>
+                    {" "}
+                    Todos compartilham a OLT{" "}
+                    <strong>
+                      {topOutage.sharedPon.olt} (PON {topOutage.sharedPon.pon})
+                    </strong>
+                    . Possível rompimento de cabo tronco ou fusão atenuada.
+                  </span>
                 )}
                 {topOutage.sharedCto && (
-                  <span> Todos atendidos pela <strong>{topOutage.sharedCto}</strong>.</span>
+                  <span>
+                    {" "}
+                    Todos atendidos pela <strong>{topOutage.sharedCto}</strong>.
+                  </span>
                 )}
               </p>
             </div>
@@ -98,7 +119,10 @@ export function MapSummaryBar({
               )}
 
               {streetGeometry?.status === "not_found" && (
-                <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold flex items-center gap-1" title="Geometria viária não cadastrada no OSM. Exibindo clientes pontuais.">
+                <span
+                  className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold flex items-center gap-1"
+                  title="Geometria viária não cadastrada no OSM. Exibindo clientes pontuais."
+                >
                   <AlertCircle className="h-3 w-3" /> Modo Pontual
                 </span>
               )}
@@ -114,11 +138,25 @@ export function MapSummaryBar({
 
           {/* CONTADORES */}
           <div className="flex items-center gap-2 text-xs font-mono">
-            <span className="text-slate-300 font-semibold">Total: <strong className="text-white">{totalCount}</strong></span>
-            <span className="text-emerald-400 font-semibold">• ON: <strong>{onlineCount}</strong></span>
-            <span className="text-rose-400 font-semibold">• OFF: <strong>{offlineCount}</strong></span>
-            {criticalCount > 0 && <span className="text-rose-400 font-semibold">• Críticos: <strong>{criticalCount}</strong></span>}
-            {warningCount > 0 && <span className="text-amber-400 font-semibold">• Atenção: <strong>{warningCount}</strong></span>}
+            <span className="text-slate-300 font-semibold">
+              Total: <strong className="text-white">{totalCount}</strong>
+            </span>
+            <span className="text-emerald-400 font-semibold">
+              • ON: <strong>{onlineCount}</strong>
+            </span>
+            <span className="text-rose-400 font-semibold">
+              • OFF: <strong>{offlineCount}</strong>
+            </span>
+            {criticalCount > 0 && (
+              <span className="text-rose-400 font-semibold">
+                • Críticos: <strong>{criticalCount}</strong>
+              </span>
+            )}
+            {warningCount > 0 && (
+              <span className="text-amber-400 font-semibold">
+                • Atenção: <strong>{warningCount}</strong>
+              </span>
+            )}
           </div>
         </div>
 
@@ -130,8 +168,8 @@ export function MapSummaryBar({
               availabilityRate >= 90
                 ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
                 : availabilityRate >= 70
-                ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
-                : "bg-rose-500/20 border-rose-500/40 text-rose-300"
+                  ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
+                  : "bg-rose-500/20 border-rose-500/40 text-rose-300"
             }`}
           >
             {availabilityRate}%
