@@ -17,6 +17,32 @@
 -- ============================================================================
 
 -- ---------------------------------------------------------------------------
+-- 0. GUARDA DE SANIDADE
+--    Falha aqui, com mensagem clara, se alguma tabela obrigatoria nao existir
+--    depois do schema base. Sem isso, um typo em um nome de tabela so aparece
+--    la no meio do script, como 42P01 em linha arbitraria.
+-- ---------------------------------------------------------------------------
+do $
+declare
+  tabela text;
+  faltando text[] := '{}';
+begin
+  foreach tabela in array array['public.hierarchy','public.analyses']
+  loop
+    if to_regclass(tabela) is null then
+      faltando := faltando || tabela;
+    end if;
+  end loop;
+
+  if array_length(faltando, 1) > 0 then
+    raise exception
+      'Instalacao interrompida: tabela(s) ausente(s) apos o schema base: %. '
+      'Verifique se a secao 1 (schema base) foi executada sem erro.',
+      array_to_string(faltando, ', ');
+  end if;
+end $;
+
+-- ---------------------------------------------------------------------------
 -- 1. SCHEMA BASE (supabase_schema.sql)
 -- ---------------------------------------------------------------------------
 
