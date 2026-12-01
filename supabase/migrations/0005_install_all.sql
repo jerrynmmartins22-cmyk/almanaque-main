@@ -12,33 +12,12 @@
 --   6. realtime     - publica analysis_clients (nao existia na 0004)
 --   7. backfill     - popula analysis_clients com o que ja existe
 --
+-- Idempotente: usar de novo sobre o mesmo banco nao causa erro. Em falha
+-- no meio, corrija e execute novamente o arquivo inteiro.
+--
 -- Depois de aplicar, crie os usuarios em Authentication > Users. Sem usuario
 -- autenticado nao ha escrita e nao ha dados pessoais de assinante.
 -- ============================================================================
-
--- ---------------------------------------------------------------------------
--- 0. GUARDA DE SANIDADE
---    Aborta com mensagem clara se as tabelas base nao existirem depois do
---    schema base, em vez de falhar como 42P01 no meio do script.
--- ---------------------------------------------------------------------------
-do $$
-declare
-  faltando text := '';
-begin
-  if to_regclass('public.hierarchy') is null then
-    faltando := faltando || ' public.hierarchy';
-  end if;
-  if to_regclass('public.analyses') is null then
-    faltando := faltando || ' public.analyses';
-  end if;
-
-  if faltando <> '' then
-    raise exception
-      'Instalacao interrompida: tabela(s) ausente(s) apos o schema base:%',
-      faltando;
-  end if;
-end $$;
-
 
 -- ---------------------------------------------------------------------------
 -- 1. SCHEMA BASE (supabase_schema.sql)
