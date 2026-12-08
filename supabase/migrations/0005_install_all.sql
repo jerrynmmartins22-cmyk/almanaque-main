@@ -2,22 +2,21 @@
 -- ALMANAQUE NOC FTTH - INSTALACAO COMPLETA EM BANCO ZERADO
 --
 -- Uso: cole este arquivo inteiro no SQL Editor do projeto Supabase e execute.
+-- Idempotente: rodar de novo sobre o mesmo banco nao causa erro.
 --
--- Ordem interna (a mesma dos arquivos versionados, apenas consolidada):
---   1. schema base  - tabelas hierarchy/analyses, version, triggers, indices
---   2. 0001         - escrita anonima fechada, RLS explicito
---   3. 0002         - tabela work_groups + realtime
---   4. 0003         - RPCs de concorrencia otimista
---   5. 0004         - analysis_clients + view publica de diagnostico
---   6. realtime     - publica analysis_clients (nao existia na 0004)
---   7. backfill     - popula analysis_clients com o que ja existe
+-- Ordem interna:
+--   1. schema base     - tabelas hierarchy/analyses, version, triggers, indices
+--   2. 0001            - escrita anonima fechada, RLS explicito
+--   3. 0002            - tabela work_groups + realtime
+--   4. 0003            - RPCs de concorrencia otimista
+--   5. 0004            - analysis_clients + view publica de diagnostico
+--   6. 0006            - nome e PPPoE visiveis no modo anonimo (decisao do usuario)
+--   7. realtime        - publica analysis_clients
+--   8. backfill        - popula a tabela espelho com o que ja existe
 --
--- Idempotente: usar de novo sobre o mesmo banco nao causa erro. Em falha
--- no meio, corrija e execute novamente o arquivo inteiro.
---
--- Depois de aplicar, crie os usuarios em Authentication > Users. Sem usuario
--- autenticado nao ha escrita e nao ha dados pessoais de assinante.
+-- Depois de aplicar, crie os usuarios em Authentication > Users.
 -- ============================================================================
+
 
 -- ---------------------------------------------------------------------------
 -- 1. SCHEMA BASE (supabase_schema.sql)
@@ -139,25 +138,6 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- 0001 (0001_lockdown.sql)
 -- ---------------------------------------------------------------------------
--- ============================================================================
--- Migração 0001 — Contenção de segurança (Fase 0 do plano de melhorias)
---
--- Fecha a superfície de ataque do schema original:
---   1. Escrita anônima em `hierarchy` e `analyses` via `auth.role() in (... 'anon')`.
---      Qualquer portador da `anon_key` (que está no bundle público) podia criar,
---      alterar e apagar toda a base.
---
--- Após esta migração:
---   - SELECT continua público: o técnico em campo consulta a hierarquia e as
---     análises sem sessão autenticada (requisito do modo offline do PWA).
---   - INSERT/UPDATE/DELETE exigem sessão autenticada (`auth.role() = 'authenticated'`).
---   - Os privilégios de escrita do papel `anon` são revogados diretamente.
---
--- LIMITE CONHECIDO: a leitura pública de `analyses` continua expondo dados
--- pessoais de assinantes. Isso é tratado na migração 0004, que move o payload
--- de clientes para fora do acesso anônimo. Esta migração é o passo 1 de 2.
--- ============================================================================
-
 -- ---------------------------------------------------------------------------
 -- 1. Policies de escrita: exigem sessão autenticada
 -- ---------------------------------------------------------------------------
@@ -221,16 +201,6 @@ alter table public.analyses enable row level security;
 -- ---------------------------------------------------------------------------
 -- 0002 (0002_work_groups.sql)
 -- ---------------------------------------------------------------------------
--- ============================================================================
--- Migração 0002 — Tabela `work_groups` (Fase 1 do plano de melhorias)
---
--- O serviço `dataService.fetchWorkGroupsFromDb/saveWorkGroupsToDb` consulta e
--- escreve em `public.work_groups`, mas a tabela nunca existiu no schema. Como os
--- erros eram engolidos com fallback para IndexedDB, os grupos de trabalho
--- funcionavam apenas no dispositivo local — o Call Center criava um grupo e o
--- técnico não o via. Esta migração cria a tabela que o código já espera.
--- ============================================================================
-
 create table if not exists public.work_groups (
   id text primary key,
   name text not null check (length(btrim(name)) > 0),
@@ -286,24 +256,6 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- 0003 (0003_optimistic_concurrency.sql)
 -- ---------------------------------------------------------------------------
--- ============================================================================
--- Migração 0003 — Concorrência otimista real (Fase 1 do plano de melhorias)
---
--- O schema original tem `version integer` e um trigger que o incrementa, mas o
--- cliente faz `upsert` sem enviar nem validar a versão. Resultado: last-write-
--- wins silencioso — se o Call Center e o técnico editam a mesma PON, a edição
--- mais recente sobrescreve a outra sem nenhum aviso.
---
--- Estratégia desta migração (transição para o modelo relacional alvo):
---   - Função `apply_analysis_update` que só aplica a alteração se a versão que o
---     cliente leu continua sendo a versão atual. Caso contrário, devolve o
---     conflito e o cliente decide (mesclar ou reenviar).
---   - `hierarchy` recebe a mesma função, controlando edições concorrentes da
---     árvore cidades→POPs→OLTs→placas→portas.
---
--- O cliente chama estas funções via RPC em vez de `upsert` direto.
--- ============================================================================
-
 -- ---------------------------------------------------------------------------
 -- 1. Função de atualização condicional para `analyses`
 -- ---------------------------------------------------------------------------
@@ -480,28 +432,6 @@ grant execute on function public.apply_hierarchy_update(integer, jsonb) to authe
 -- ---------------------------------------------------------------------------
 -- 0004 (0004_client_data_protection.sql)
 -- ---------------------------------------------------------------------------
--- ============================================================================
--- Migração 0004 — Proteção de dados pessoais dos assinantes (Fase 0/1)
---
--- Decisão de produto (2026-11-30):
---   O técnico de campo continua sem login e enxerga o diagnóstico e a LOCALIZAÇÃO
---   (rua + número + bairro + coordenadas), que é o necessário para localizar um
---   rompimento no poste. Nome, PPPoE, referência, código de serviço, MAC/série,
---   modelo da ONU, histórico de sinal e telemetria por cliente NÃO são públicos.
---
--- Como isso é garantido:
---   1. `analyses.clients` (o JSONB completo) deixa de ser legível por `anon`
---      por meio de privilégio de COLUNA — a linha continua visível, o payload não.
---   2. Os clientes são espelhados para `analysis_clients` por trigger.
---   3. `analysis_client_diagnostics` é a única porta pública, projetando apenas
---      colunas de diagnóstico/localização.
---
--- Observação de segurança: a view usa `security_invoker = false` de propósito,
--- para ler `analysis_clients` (que exige sessão) e expor somente a projeção
--- segura. É o padrão "public projection view"; o Supabase linter sinaliza views
--- SECURITY DEFINER, e aqui isso é intencional.
--- ============================================================================
-
 -- ---------------------------------------------------------------------------
 -- 1. Tabela espelho dos clientes
 -- ---------------------------------------------------------------------------
@@ -666,9 +596,120 @@ grant select on public.analyses to authenticated;
 -- ---------------------------------------------------------------------------
 
 -- ---------------------------------------------------------------------------
--- 6. REALTIME para analysis_clients
---    A migration 0004 cria a tabela mas nao a publica; o cliente assina esse
---    canal em src/services/dataService.ts.
+-- 0006 (0006_expose_client_identity.sql)
+-- ---------------------------------------------------------------------------
+-- ---------------------------------------------------------------------------
+-- 1. Colunas de identificacao na tabela espelho
+-- ---------------------------------------------------------------------------
+alter table public.analysis_clients add column if not exists client_name text;
+alter table public.analysis_clients add column if not exists ppoe text;
+
+-- ---------------------------------------------------------------------------
+-- 2. Trigger passa a preencher as duas colunas
+-- ---------------------------------------------------------------------------
+create or replace function public.sync_analysis_clients()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.analysis_clients ac
+   where ac.analysis_id = new.id
+     and not exists (
+       select 1
+         from jsonb_array_elements(coalesce(new.clients, '[]'::jsonb)) e
+        where e->>'id' = ac.client_id
+     );
+
+  insert into public.analysis_clients (
+    analysis_id, client_id, client_name, ppoe, status,
+    onu_rx_power, olt_receive_power, onu_number, distance,
+    street, number, neighborhood, latitude, longitude,
+    geo_precision, data, updated_at
+  )
+  select
+    new.id,
+    e->>'id',
+    e->>'clientName',
+    e->>'ppoe',
+    e->>'status',
+    nullif(e->>'onuRxPower', '')::double precision,
+    nullif(e->>'oltReceivePower', '')::double precision,
+    nullif(e->>'onuNumber', '')::integer,
+    nullif(e->>'distance', '')::integer,
+    e->>'street',
+    e->>'number',
+    e->>'neighborhood',
+    nullif(e->>'latitude', '')::double precision,
+    nullif(e->>'longitude', '')::double precision,
+    e->>'geoPrecision',
+    e,
+    timezone('utc'::text, now())
+  from jsonb_array_elements(coalesce(new.clients, '[]'::jsonb)) e
+  where e->>'id' is not null
+  on conflict (analysis_id, client_id) do update set
+    client_name = excluded.client_name,
+    ppoe = excluded.ppoe,
+    status = excluded.status,
+    onu_rx_power = excluded.onu_rx_power,
+    olt_receive_power = excluded.olt_receive_power,
+    onu_number = excluded.onu_number,
+    distance = excluded.distance,
+    street = excluded.street,
+    number = excluded.number,
+    neighborhood = excluded.neighborhood,
+    latitude = excluded.latitude,
+    longitude = excluded.longitude,
+    geo_precision = excluded.geo_precision,
+    data = excluded.data,
+    updated_at = excluded.updated_at;
+
+  return null;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 3. View publica com nome e PPPoE
+-- ---------------------------------------------------------------------------
+create or replace view public.analysis_client_diagnostics
+with (security_invoker = false) as
+select
+  ac.analysis_id,
+  ac.client_id,
+  ac.client_name,
+  ac.ppoe,
+  ac.status,
+  ac.onu_rx_power,
+  ac.olt_receive_power,
+  ac.onu_number,
+  ac.distance,
+  ac.street,
+  ac.number,
+  ac.neighborhood,
+  ac.latitude,
+  ac.longitude,
+  ac.geo_precision
+from public.analysis_clients ac;
+
+grant select on public.analysis_client_diagnostics to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 4. Backfill: preenche as colunas novas a partir do JSONB ja existente
+-- ---------------------------------------------------------------------------
+update public.analyses set clients = clients;
+
+-- ---------------------------------------------------------------------------
+-- Verificacao:
+--   set role anon;
+--   select client_name, ppoe, street, number from public.analysis_client_diagnostics limit 5;
+--   reset role;
+--   -- deve falhar: continua sem acesso ao JSONB completo
+--   set role anon; select clients from public.analyses limit 1; reset role;
+-- ---------------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------------
+-- 7. REALTIME para analysis_clients
 -- ---------------------------------------------------------------------------
 do $$
 begin
@@ -681,14 +722,10 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 7. BACKFILL obrigatorio
---    O trigger so corre em escritas futuras. Em banco zerado nao ha linhas para
---    espelhar, mas em qualquer base com dados existentes este passo e o que
---    impede a visao anonima do tecnico de nascer vazia.
+-- 8. BACKFILL obrigatorio
 -- ---------------------------------------------------------------------------
 update public.analyses set clients = clients;
 
--- Verificacao final: confirma as policies e grants aplicados.
 select tablename, policyname, cmd
 from pg_policies
 where schemaname = 'public'

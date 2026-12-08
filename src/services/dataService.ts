@@ -19,8 +19,9 @@ import {
  *
  *  - autenticado (Call Center): lê `analyses.clients` (JSONB completo) e grava.
  *  - anônimo (técnico em campo): lê `analysis_client_diagnostics`, que traz
- *    somente diagnóstico e localização (rua/número/bairro/coordenadas) — nunca
- *    nome, PPPoE, MAC, série ou telemetria. Não grava.
+ *    diagnóstico, localização, nome e PPPoE (migração 0006 — decisão do usuário
+ *    para o técnico informar ao Call Center qual assinante vai atender).
+ *    MAC, série, telemetria e o JSONB completo seguem restritos a sessão.
  *
  * O cache local também é separado por modo, para que a carga anônima não
  * sobrescreva o cache completo do Call Center no mesmo aparelho.
@@ -309,7 +310,7 @@ async function fetchPublicAnalyses(
   const diagnosticsRes = await supabase
     .from("analysis_client_diagnostics")
     .select(
-      "analysis_id, client_id, status, onu_rx_power, olt_receive_power, onu_number, distance, street, number, neighborhood, latitude, longitude, geo_precision",
+      "analysis_id, client_id, client_name, ppoe, status, onu_rx_power, olt_receive_power, onu_number, distance, street, number, neighborhood, latitude, longitude, geo_precision",
     );
 
   if (diagnosticsRes.error) {
@@ -351,6 +352,8 @@ async function fetchPublicAnalyses(
  */
 function toDiagnosticClient(row: {
   client_id: string;
+  client_name: string | null;
+  ppoe: string | null;
   status: string | null;
   onu_rx_power: number | null;
   olt_receive_power: number | null;
@@ -365,14 +368,16 @@ function toDiagnosticClient(row: {
 }): ClientData {
   return {
     id: row.client_id,
-    clientName: "",
+    // Identidade exposta no modo anonimo por decisao do usuario (migracao 0006):
+    // o tecnico precisa informar ao Call Center qual assinante vai atender.
+    clientName: row.client_name ?? "",
     street: row.street ?? "",
     number: row.number ?? "",
     neighborhood: row.neighborhood ?? "",
     reference: "",
     serviceCode: "",
     signalHistory: "",
-    ppoe: "",
+    ppoe: row.ppoe ?? "",
     status: (row.status ?? "ON LINE") as ClientData["status"],
     onuNumber: row.onu_number ?? 0,
     mac: "",
