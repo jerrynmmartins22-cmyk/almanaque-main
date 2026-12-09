@@ -13,7 +13,7 @@ function DesignSystem() {
     <div className="min-h-screen bg-background p-10 space-y-10">
       <div className="max-w-[1200px] mx-auto space-y-10">
         <header>
-          <h1 className="text-4xl font-bold neon-text mb-2">Design System & Regression Test</h1>
+          <h1 className="text-4xl font-bold mb-2">Design System & Regression Test</h1>
           <p className="text-muted-foreground">
             Verificando cores funcionais e opacidade dos cards no tema Midnight Blue Cyber.
           </p>

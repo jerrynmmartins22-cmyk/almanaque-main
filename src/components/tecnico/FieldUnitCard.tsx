@@ -39,49 +39,35 @@ export function FieldUnitCard({
         ? "border-l-slate-500"
         : "border-l-emerald-500";
 
+  /* O semáforo físico usa exclusivamente os tokens de estado do enlace:
+   * cinza (sem luz) → verde (normal) → âmbar (atenção) → vermelho (crítico). */
   const statusBadge = isOffline
     ? {
         label: client.status === "DYINGGASP" ? "DyingGasp" : "Sem Luz",
-        cls: sunMode
-          ? "bg-slate-200 text-slate-800 border-slate-400"
-          : "bg-slate-500/15 text-slate-300 border-slate-500/30",
+        cls: "border-[color:var(--status-offline)]/45 text-[color:var(--status-offline)]",
       }
     : isCritical
       ? {
           label: "Crítico",
-          cls: sunMode
-            ? "bg-rose-100 text-rose-800 border-rose-400"
-            : "bg-rose-500/15 text-rose-300 border-rose-500/35",
+          cls: "border-[color:var(--status-critical)]/45 text-[color:var(--status-critical)]",
         }
       : isWarning
         ? {
             label: "Atenção",
-            cls: sunMode
-              ? "bg-amber-100 text-amber-800 border-amber-400"
-              : "bg-amber-500/15 text-amber-300 border-amber-500/35",
+            cls: "border-[color:var(--status-warning)]/45 text-[color:var(--status-warning)]",
           }
         : {
             label: "Normal",
-            cls: sunMode
-              ? "bg-emerald-100 text-emerald-800 border-emerald-400"
-              : "bg-emerald-500/15 text-emerald-300 border-emerald-500/35",
+            cls: "border-[color:var(--status-online)]/45 text-[color:var(--status-online)]",
           };
 
   const rxTextColor = isOffline
-    ? sunMode
-      ? "text-slate-600"
-      : "text-slate-400"
+    ? "text-[color:var(--status-offline)]"
     : isCritical
-      ? sunMode
-        ? "text-rose-700"
-        : "text-rose-400"
+      ? "text-[color:var(--status-critical)]"
       : isWarning
-        ? sunMode
-          ? "text-amber-700"
-          : "text-amber-300"
-        : sunMode
-          ? "text-emerald-700"
-          : "text-emerald-400";
+        ? "text-[color:var(--status-warning)]"
+        : "text-[color:var(--status-online)]";
 
   const primaryTitle = isBuildingUnit
     ? client.reference || `Unidade / ONU #${client.onuNumber}`
@@ -92,31 +78,21 @@ export function FieldUnitCard({
   return (
     <div
       className={cn(
-        "rounded-xl border border-l-4 px-3.5 py-3 transition-colors",
+        "rounded-lg border border-l-4 px-3.5 py-3 transition-colors",
         leftBarClass,
         sunMode
-          ? "bg-white border-slate-300 text-slate-950"
-          : "bg-[#111827] border-white/[0.08] text-slate-100",
+          ? "border-slate-300 bg-white text-slate-950"
+          : "border-border bg-card text-foreground",
       )}
     >
       {/* Linha 1: Número + Nome à esquerda | Potência Ótica + Badge à direita */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 flex items-start gap-2">
           {!isBuildingUnit && (
-            <Home
-              className={cn(
-                "h-4 w-4 mt-0.5 shrink-0",
-                sunMode ? "text-slate-600" : "text-slate-400",
-              )}
-            />
+            <Home className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           )}
           <div className="min-w-0 flex-1">
-            <div
-              className={cn(
-                "text-[14px] font-bold leading-snug break-words",
-                sunMode ? "text-slate-950" : "text-slate-100",
-              )}
-            >
+            <div className="text-sm font-semibold leading-snug break-words text-foreground">
               {primaryTitle}
             </div>
           </div>
@@ -127,7 +103,7 @@ export function FieldUnitCard({
             {rx !== 0 ? `${rx.toFixed(2)} dBm` : "—"}
           </span>
           <span
-            className={cn("px-2 py-0.5 rounded-full text-xs font-medium border", statusBadge.cls)}
+            className={cn("rounded-md border px-2 py-0.5 text-[11px] font-medium", statusBadge.cls)}
           >
             {statusBadge.label}
           </span>
@@ -139,26 +115,14 @@ export function FieldUnitCard({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {secondaryInfo && (
-              <span
-                className={cn(
-                  "font-medium truncate max-w-[210px] sm:max-w-none",
-                  sunMode ? "text-slate-700" : "text-slate-300",
-                )}
-              >
+              <span className="max-w-[210px] truncate font-medium text-muted-foreground sm:max-w-none">
                 {secondaryInfo}
               </span>
             )}
-            <span className={cn("font-mono", sunMode ? "text-slate-600" : "text-slate-400")}>
-              ONU #{client.onuNumber || "?"}
-            </span>
+            <span className="font-mono text-muted-foreground">ONU #{client.onuNumber || "?"}</span>
             {client.distance != null && client.distance > 0 && (
-              <span
-                className={cn(
-                  "font-mono inline-flex items-center gap-1",
-                  sunMode ? "text-sky-700" : "text-sky-300",
-                )}
-              >
-                <Ruler className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1 font-mono text-muted-foreground">
+                <Ruler className="h-3 w-3" aria-hidden="true" />
                 {client.distance >= 1000
                   ? `${(client.distance / 1000).toFixed(2)} km`
                   : `${client.distance} m`}
@@ -224,15 +188,12 @@ export function FieldUnitCard({
               type="button"
               onClick={() => onCopyPpoe(client.ppoe)}
               className={cn(
-                "h-9 w-9 rounded-lg border flex items-center justify-center transition-colors active:scale-95",
-                sunMode
-                  ? "bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200"
-                  : "bg-[#0B1120] border-white/[0.1] text-slate-200 hover:bg-white/[0.08]",
+                "flex h-11 w-11 items-center justify-center rounded-md border border-border bg-surface-sunken text-foreground transition-colors hover:bg-accent active:scale-95",
               )}
               title={`Copiar PPPoE: ${client.ppoe || "—"}`}
               aria-label="Copiar login PPPoE"
             >
-              <Copy className="h-4 w-4" />
+              <Copy className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
@@ -240,15 +201,12 @@ export function FieldUnitCard({
             type="button"
             onClick={() => onOpenMaps(client)}
             className={cn(
-              "h-9 w-9 rounded-lg border flex items-center justify-center transition-colors active:scale-95",
-              sunMode
-                ? "bg-emerald-50 border-emerald-400 text-emerald-700 hover:bg-emerald-100"
-                : "bg-[#0B1120] border-white/[0.1] text-emerald-400 hover:bg-emerald-500/15",
+              "flex h-11 w-11 items-center justify-center rounded-md border border-border bg-surface-sunken text-primary transition-colors hover:bg-accent active:scale-95",
             )}
             title="Abrir localização no Google Maps"
             aria-label="Abrir localização no Google Maps"
           >
-            <ExternalLink className="h-4 w-4" />
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>

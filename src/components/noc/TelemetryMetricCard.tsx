@@ -323,29 +323,18 @@ export function TelemetryMetricCard({ type, value }: Props) {
   return (
     <div
       className={cn(
-        "relative p-3 rounded-xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-900/60 to-black/60 backdrop-blur-xl space-y-3 overflow-hidden group",
-        "ring-1",
-        isCritical ? "ring-rose-500/40" : "ring-white/5",
-        isCritical && "animate-pulse-subtle",
+        "relative space-y-3 overflow-hidden rounded-lg border bg-card p-3",
+        isCritical ? "border-[color:var(--status-critical)]/45" : "border-border",
       )}
     >
-      {/* ambient glow */}
-      <div
-        className={cn(
-          "pointer-events-none absolute -inset-px rounded-xl opacity-20 blur-2xl transition-all duration-700",
-          `bg-gradient-to-br ${currentZone.color}`,
-        )}
-      />
-
-      <div className="relative z-10 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-          <Icon className="h-3.5 w-3.5" /> {config.title}
+      <div className="relative z-10 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {config.title}
         </div>
         <span
           className={cn(
-            "text-[8px] font-mono font-bold uppercase px-1.5 py-0.5 rounded border bg-black/40",
+            "rounded border border-current px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase",
             currentZone.text,
-            "border-current",
           )}
         >
           {currentZone.label}
@@ -355,17 +344,16 @@ export function TelemetryMetricCard({ type, value }: Props) {
       <div className="relative z-10 flex items-end justify-between">
         <div
           className={cn(
-            "text-3xl font-black font-mono tracking-tighter transition-colors duration-500",
+            "font-mono text-2xl font-bold tracking-tight transition-colors duration-300",
             currentZone.text,
           )}
-          style={{ textShadow: `0 0 18px currentColor` }}
         >
           {value.toFixed(type === "voltage" || type === "oltRx" || type === "onuRx" ? 2 : 1)}{" "}
           <span className="text-sm opacity-70">{config.unit}</span>
         </div>
         <div className="text-right leading-tight">
           <div className={cn("text-lg font-mono font-bold", currentZone.text)}>{displayScore}%</div>
-          <div className="text-[8px] uppercase font-mono text-muted-foreground tracking-wider">
+          <div className="text-[10px] uppercase font-mono text-muted-foreground tracking-wide">
             {scoreLabelText}
           </div>
         </div>
@@ -374,30 +362,21 @@ export function TelemetryMetricCard({ type, value }: Props) {
       {/* Comparison area */}
       <div className="relative z-10 pt-1 pb-4">
         {/* Top dynamic bar */}
-        <div className="relative h-2.5 w-full rounded-full bg-white/5 border border-white/10 overflow-hidden">
+        <div className="relative h-2 w-full overflow-hidden rounded-full border border-border bg-surface-sunken">
           <div
             className={cn(
-              "absolute inset-y-0 rounded-full bg-gradient-to-r transition-all duration-700 shadow-lg",
-              currentZone.color,
+              "absolute inset-y-0 rounded-full transition-[width] duration-300",
+              currentZone.solid,
             )}
             style={{ width: `${pct}%` }}
           />
-          {isCritical && (
-            <div
-              className={cn(
-                "absolute inset-y-0 rounded-full opacity-60 blur-sm bg-gradient-to-r animate-pulse",
-                currentZone.color,
-              )}
-              style={{ width: `${pct}%` }}
-            />
-          )}
         </div>
 
         {/* Spacer */}
         <div className="h-2" />
 
         {/* Bottom GPON ruler */}
-        <div className="flex h-2 w-full rounded-full overflow-hidden border border-white/10">
+        <div className="flex h-2 w-full overflow-hidden rounded-full border border-border">
           {orderedZones.map((z, idx) => {
             const range = Math.abs(config.max - config.min);
             const w = (Math.abs(z.to - z.from) / range) * 100;
@@ -405,9 +384,8 @@ export function TelemetryMetricCard({ type, value }: Props) {
               <div
                 key={idx}
                 className={cn(
-                  "h-full opacity-70 transition-colors duration-500",
-                  // If it's the current zone, make it brighter
-                  currentZone.label === z.label ? "opacity-100" : "opacity-40",
+                  "h-full transition-opacity duration-300",
+                  currentZone.label === z.label ? "opacity-100" : "opacity-35",
                   z.solid,
                 )}
                 style={{ width: `${w}%` }}
@@ -417,7 +395,7 @@ export function TelemetryMetricCard({ type, value }: Props) {
         </div>
 
         {/* Zone labels */}
-        <div className="relative mt-1 h-3 w-full text-[7px] font-mono uppercase tracking-wider">
+        <div className="relative mt-1 h-3 w-full text-[9px] font-mono uppercase tracking-wide">
           {orderedZones.map((z, idx) => {
             const range = Math.abs(config.max - config.min);
             const w = (Math.abs(z.to - z.from) / range) * 100;
@@ -432,8 +410,8 @@ export function TelemetryMetricCard({ type, value }: Props) {
               <span
                 key={idx}
                 className={cn(
-                  "absolute top-0 text-center truncate transition-all duration-500",
-                  currentZone.label === z.label ? "font-bold opacity-100 scale-110" : "opacity-40",
+                  "absolute top-0 text-center truncate transition-colors duration-300",
+                  currentZone.label === z.label ? "font-bold opacity-100" : "opacity-50",
                   z.text,
                 )}
                 style={{ left: `${left}%`, width: `${w}%` }}
@@ -446,34 +424,21 @@ export function TelemetryMetricCard({ type, value }: Props) {
 
         {/* Vertical comparator line spanning both bars */}
         <div
-          className="absolute pointer-events-none transition-all duration-700"
+          className="pointer-events-none absolute transition-[left] duration-300"
           style={{ left: `calc(${pct}% - 1px)`, top: "4px", height: "26px" }}
+          aria-hidden="true"
         >
-          <div
-            className={cn("w-px h-full", currentZone.solid)}
-            style={{ boxShadow: `0 0 8px currentColor`, color: "currentColor" }}
-          />
-          <div
-            className={cn(
-              "absolute -top-1 -left-[3px] w-2 h-2 rotate-45 rounded-sm",
-              currentZone.solid,
-            )}
-            style={{ boxShadow: `0 0 8px currentColor` }}
-          />
-          <div
-            className={cn(
-              "absolute -bottom-1 -left-[3px] w-2 h-2 rotate-45 rounded-sm",
-              currentZone.solid,
-            )}
-            style={{ boxShadow: `0 0 8px currentColor` }}
-          />
+          <div className={cn("h-full w-px", currentZone.solid)} />
         </div>
       </div>
 
       {/* Diagnostic */}
-      <div className="relative z-10 flex items-start gap-2 p-2 rounded-lg bg-black/40 border border-white/5">
-        <Activity className={cn("h-3.5 w-3.5 mt-0.5 shrink-0", currentZone.text)} />
-        <p className={cn("text-[10px] leading-snug font-medium", currentZone.text)}>{diagnosis}</p>
+      <div className="relative z-10 flex items-start gap-2 rounded-md border border-border bg-surface-sunken p-2">
+        <Activity
+          className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", currentZone.text)}
+          aria-hidden="true"
+        />
+        <p className={cn("text-[11px] font-medium leading-snug", currentZone.text)}>{diagnosis}</p>
       </div>
     </div>
   );

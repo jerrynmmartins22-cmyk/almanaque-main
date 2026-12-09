@@ -173,7 +173,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
         {/* Coluna Principal: Heatmap + Ranking de Qualidade */}
         <div className="lg:col-span-8 space-y-6">
           {/* Heatmap da PON */}
-          <Card className="p-5 bg-[#111827] border border-white/[0.08] shadow-sm">
+          <Card className="p-5 bg-card border border-white/[0.08] shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
               <div className="flex items-center gap-2.5">
                 <Target className="w-4 h-4 text-slate-300" />
@@ -209,7 +209,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
                     </TooltipTrigger>
                     <TooltipContent
                       side="top"
-                      className="p-0 border border-white/[0.1] bg-[#0B1120] text-slate-100 shadow-xl rounded-lg"
+                      className="p-0 border border-white/[0.1] bg-surface-sunken text-slate-100 shadow-xl rounded-lg"
                     >
                       <div className="p-3 min-w-[210px] space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -258,7 +258,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
           </Card>
 
           {/* Ranking de Qualidade */}
-          <Card className="bg-[#111827] border border-white/[0.08] shadow-sm overflow-hidden">
+          <Card className="bg-card border border-white/[0.08] shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
                 <Trophy className="w-4 h-4 text-amber-400" />
@@ -374,7 +374,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
 
         {/* Coluna Lateral: Painel de Saúde + Anomalias */}
         <div className="lg:col-span-4 space-y-6">
-          <Card className="p-5 bg-[#111827] border border-white/[0.08] shadow-sm">
+          <Card className="p-5 bg-card border border-white/[0.08] shadow-sm">
             <h3 className="text-sm font-semibold text-slate-100 mb-5 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-slate-300" />
               Painel de Saúde
@@ -410,7 +410,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
 
           <Card
             className={cn(
-              "p-5 bg-[#111827] shadow-sm",
+              "p-5 bg-card shadow-sm",
               totalAnomalies > 0 ? "border border-rose-500/35" : "border border-white/[0.08]",
             )}
           >
@@ -445,7 +445,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
                   (c.diagnostics || []).map((d, di) => (
                     <div
                       key={`${c.id}-${di}`}
-                      className="p-3 rounded-lg bg-[#0B1120] border border-white/[0.06] flex gap-3 items-start leading-[1.4]"
+                      className="p-3 rounded-lg bg-surface-sunken border border-white/[0.06] flex gap-3 items-start leading-[1.4]"
                     >
                       <div
                         className={cn(
@@ -469,7 +469,7 @@ export function PonHealthDashboard({ clients, summary }: Props) {
             </ScrollArea>
           </Card>
 
-          <div className="p-4 rounded-xl border border-white/[0.08] bg-[#111827] flex items-start gap-3">
+          <div className="p-4 rounded-xl border border-white/[0.08] bg-card flex items-start gap-3">
             <Cpu className="w-5 h-5 text-slate-300 shrink-0 mt-0.5" />
             <div className="space-y-1 leading-[1.4]">
               <h4 className="text-xs font-semibold text-slate-200 uppercase tracking-wide">
@@ -522,13 +522,13 @@ function MetricCard({
   return (
     <Card
       className={cn(
-        "p-4 bg-[#111827] border shadow-sm flex flex-col justify-between gap-2.5",
+        "p-4 bg-card border shadow-sm flex flex-col justify-between gap-2.5",
         cardBorderByTone[tone],
       )}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="p-1.5 rounded-lg bg-[#0B1120] border border-white/[0.08] shrink-0">
+          <span className="p-1.5 rounded-lg bg-surface-sunken border border-white/[0.08] shrink-0">
             {icon}
           </span>
           <span className="text-xs font-medium text-slate-300 truncate">{label}</span>

@@ -557,7 +557,7 @@ export function CityDashboard({
             <div className="flex gap-2">
               <Input
                 size={1}
-                className="h-8 text-xs bg-[#03112a]/40 border-cyan-500/30 w-32 md:w-48"
+                className="h-8 text-xs bg-surface-sunken/40 border-cyan-500/30 w-32 md:w-48"
                 placeholder="Nova Cidade..."
                 value={newItemName}
                 onChange={(e) => setNewItemName(e.target.value)}
@@ -581,18 +581,17 @@ export function CityDashboard({
                 <Card
                   key={stat.city.id}
                   onClick={() => setDrill({ level: "olts", cityId: stat.city.id })}
-                  className="p-5 cursor-pointer hover:border-cyan-500/50 transition-all group relative overflow-hidden"
+                  className="group relative cursor-pointer p-4 transition-colors hover:border-primary/60 hover:bg-surface-raised"
                 >
-                  <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/5 to-transparent opacity-50 group-hover:opacity-100 transition-opacity" />
                   <div className="relative z-10">
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-lg bg-cyan-950/40 border border-cyan-500/20">
-                          <MapPin className="w-4 h-4 text-cyan-400" />
+                        <div className="rounded-md border border-border bg-surface-sunken p-2">
+                          <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
                         </div>
                         <div>
                           <div className="font-bold text-white">{stat.city.name}</div>
-                          <div className="text-[9px] font-mono text-cyan-400/70 uppercase">
+                          <div className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
                             {stat.city.pops.length} POP{stat.city.pops.length !== 1 ? "s" : ""} ·{" "}
                             {stat.oltsCount} OLT{stat.oltsCount !== 1 ? "s" : ""}
                           </div>
@@ -643,7 +642,7 @@ export function CityDashboard({
                       />
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[9px] font-mono uppercase text-muted-foreground">
+                      <span className="text-[11px] font-mono uppercase text-muted-foreground">
                         Saúde
                       </span>
                       <Badge
@@ -696,7 +695,7 @@ export function CityDashboard({
           <div className="relative w-full md:w-72">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-400/60" />
             <Input
-              className="h-9 pl-9 pr-8 text-sm bg-[#03112a]/60 border-cyan-500/30 focus:border-cyan-500/60"
+              className="h-9 pl-9 pr-8 text-sm bg-surface-sunken/60 border-cyan-500/30 focus:border-cyan-500/60"
               placeholder="Buscar PPPoE, Serial, Rua..."
               value={citySearchQuery}
               onChange={(e) => setCitySearchQuery(e.target.value)}
@@ -727,7 +726,7 @@ export function CityDashboard({
               <div className="flex gap-2">
                 <Input
                   size={1}
-                  className="h-8 text-xs bg-[#03112a]/40 border-cyan-500/30 w-32 md:w-48"
+                  className="h-8 text-xs bg-surface-sunken/40 border-cyan-500/30 w-32 md:w-48"
                   placeholder="Nome da OLT..."
                   value={newItemName}
                   onChange={(e) => setNewItemName(e.target.value)}
@@ -766,14 +765,13 @@ export function CityDashboard({
                     <Card
                       key={olt.id}
                       onClick={() => setDrill({ level: "pons", cityId: city.id, oltId: olt.id })}
-                      className="p-5 cursor-pointer hover:border-indigo-500/50 transition-all group relative overflow-hidden"
+                      className="group relative cursor-pointer p-4 transition-colors hover:border-primary/60 hover:bg-surface-raised"
                     >
-                      <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/5 to-transparent opacity-50 group-hover:opacity-100 transition-opacity" />
                       <div className="relative z-10">
                         <div className="flex items-start justify-between mb-3">
                           <div className="flex items-center gap-2.5">
-                            <div className="p-2 rounded-lg bg-indigo-950/40 border border-indigo-500/20">
-                              <Cpu className="w-4 h-4 text-indigo-400" />
+                            <div className="rounded-md border border-border bg-surface-sunken p-2">
+                              <Cpu className="h-4 w-4 text-primary" aria-hidden="true" />
                             </div>
                             <div className="min-w-0">
                               <div className="text-sm md:text-base font-bold text-white truncate max-w-[140px] md:max-w-[180px]">
@@ -883,7 +881,7 @@ export function CityDashboard({
           <div className="relative w-full md:w-72">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-400/60" />
             <Input
-              className="h-9 pl-9 pr-8 text-sm bg-[#03112a]/60 border-cyan-500/30 focus:border-cyan-500/60"
+              className="h-9 pl-9 pr-8 text-sm bg-surface-sunken/60 border-cyan-500/30 focus:border-cyan-500/60"
               placeholder="Buscar PPPoE, Serial, Rua..."
               value={citySearchQuery}
               onChange={(e) => setCitySearchQuery(e.target.value)}
@@ -917,7 +915,7 @@ export function CityDashboard({
               <div className="flex gap-2">
                 <Input
                   type="number"
-                  className="h-8 text-xs bg-[#03112a]/40 border-cyan-500/30 w-24"
+                  className="h-8 text-xs bg-surface-sunken/40 border-cyan-500/30 w-24"
                   placeholder="Slot..."
                   value={newItemName}
                   onChange={(e) => setNewItemName(e.target.value)}
@@ -1236,7 +1234,7 @@ function DashboardHeader({
             <MapPin className="w-4 h-4 text-cyan-400" />
           </div>
           <div>
-            <div className="text-[10px] text-muted-foreground uppercase font-mono">Cidades</div>
+            <div className="text-xs text-muted-foreground uppercase font-mono">Cidades</div>
             <div className="text-xl font-bold font-mono">{cityCount}</div>
           </div>
         </div>
@@ -1247,9 +1245,7 @@ function DashboardHeader({
             <Power className="w-4 h-4 text-blue-400" />
           </div>
           <div>
-            <div className="text-[10px] text-muted-foreground uppercase font-mono">
-              Total de PONs
-            </div>
+            <div className="text-xs text-muted-foreground uppercase font-mono">Total de PONs</div>
             <div className="text-xl font-bold font-mono">{totalPons}</div>
           </div>
         </div>
@@ -1260,9 +1256,7 @@ function DashboardHeader({
             <AlertTriangle className="w-4 h-4 text-rose-400" />
           </div>
           <div>
-            <div className="text-[10px] text-muted-foreground uppercase font-mono">
-              PONs Críticas
-            </div>
+            <div className="text-xs text-muted-foreground uppercase font-mono">PONs Críticas</div>
             <div className="text-xl font-bold font-mono text-rose-400">{criticalPons}</div>
           </div>
         </div>
@@ -1282,7 +1276,7 @@ function Metric({
 }) {
   return (
     <div>
-      <div className="text-[8px] font-mono text-muted-foreground uppercase">{label}</div>
+      <div className="text-[11px] font-mono text-muted-foreground uppercase">{label}</div>
       <div className={cn("text-base font-mono font-bold text-white", accent)}>{value}</div>
     </div>
   );
@@ -1290,7 +1284,7 @@ function Metric({
 
 function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
-    <div className="flex items-center gap-2 mb-3 text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-cyan-400/90">
+    <div className="flex items-center gap-2 mb-3 text-xs font-mono font-bold uppercase tracking-[0.12em] text-cyan-400/90">
       {icon} {title}
     </div>
   );
