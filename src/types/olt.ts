@@ -155,6 +155,30 @@ export interface Analysis {
   version?: number;
 }
 
+// --- Solicitações de atualização de telemetria ------------------------------
+
+/** Pedido do técnico de estrutura para o callcenter atualizar uma PON */
+export type UpdateRequestStatus = "pending" | "done" | "cancelled";
+
+export interface UpdateRequest {
+  id: string;
+  analysisId: string;
+  /** Rótulo exibido: "Cidade · OLT · PON N" */
+  ponLabel: string;
+  cityName?: string;
+  oltName?: string;
+  pon?: number;
+  slot?: number;
+  /** Rua em foco quando o pedido nasce da visão de ruas (opcional) */
+  streetFocus?: string;
+  note?: string;
+  status: UpdateRequestStatus;
+  requestedBy: string;
+  requestedAt: string;
+  completedAt?: string;
+  completedBy?: string;
+}
+
 // --- Grupos de Trabalho -----------------------------------------------------
 
 /** Referencia a uma PON especifica dentro de um grupo de trabalho */

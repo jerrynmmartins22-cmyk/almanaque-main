@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Power,
   Search,
@@ -39,6 +39,7 @@ import {
   ChevronDown,
   ChevronRight,
   FolderKanban,
+  UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,6 +74,10 @@ import {
   type PreventiveReport,
   type ClientTrend,
 } from "@/utils/preventive-analyzer";
+import { createUpdateRequestInDb } from "@/services/dataService";
+import { getBaseline, markInterventionStart, clearBaseline } from "@/utils/intervention-baseline";
+import { analyzeImprovement, formatImprovementWhatsApp } from "@/utils/improvement-analyzer";
+import { ImprovementPanel } from "@/components/tecnico/ImprovementPanel";
 import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
 import { WorkGroupPanel } from "@/components/noc/WorkGroupPanel";
 import { UnifilarTopology } from "@/components/noc/UnifilarTopology";
@@ -82,18 +87,34 @@ const FtthMapContainer = lazy(() =>
     default: m.FtthMapContainer,
   })),
 );
-import type { City, Analysis, ClientData } from "@/types/olt";
+import type { City, Analysis, ClientData, UpdateRequest } from "@/types/olt";
 
 export const Route = createFileRoute("/")({ component: TecnicoView });
 
 type ViewMode =
-  "STREETS" | "CASCADE" | "TOPOLOGY" | "MAP" | "PREVENTIVE" | "CRITICAL" | "WORKGROUPS";
+  | "STREETS"
+  | "CASCADE"
+  | "TOPOLOGY"
+  | "MAP"
+  | "PREVENTIVE"
+  | "CRITICAL"
+  | "WORKGROUPS"
+  | "IMPROVEMENT";
 export type FiberFilter =
   "ALL" | "LOS" | "CRITICAL" | "WARNING" | "HEALTHY" | "STEP_DROP" | "PREVENTIVE";
 
 export function TecnicoView() {
-  const { cities, analyses, setAnalyses, loading, syncing, lastSync, isOnline, syncNow } =
-    useNocData({ enableNetworkToasts: true });
+  const {
+    cities,
+    analyses,
+    setAnalyses,
+    loading,
+    syncing,
+    lastSync,
+    isOnline,
+    syncNow,
+    updateRequests,
+  } = useNocData({ enableNetworkToasts: true });
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
 
   // Seleção de infraestrutura
@@ -108,6 +129,25 @@ export function TecnicoView() {
   const [streetNumberRanges, setStreetNumberRanges] = useState<Record<string, string>>({});
   const [infraDrawerOpen, setInfraDrawerOpen] = useState(false);
   const [collapsedBuildings, setCollapsedBuildings] = useState<Record<string, boolean>>({});
+
+  // Versão do baseline de intervenção: incrementa ao marcar/limpar para
+  // reavaliar o relatório de melhoria com a referência nova.
+  const [baselineVersion, setBaselineVersion] = useState(0);
+
+  // Contador de sincronizações concluídas: dispara o toast de atualização
+  // recebida quando o callcenter grava nova telemetria enquanto o técnico
+  // está com a verificação de melhoria aberta.
+  const syncCountRef = useRef(0);
+  const wasSyncingRef = useRef(false);
+  useEffect(() => {
+    if (wasSyncingRef.current && !syncing) {
+      syncCountRef.current += 1;
+      if (viewMode === "IMPROVEMENT") {
+        toast.success("Atualização recebida! Toque em Comparar agora para ver o ganho.");
+      }
+    }
+    wasSyncingRef.current = syncing;
+  }, [syncing, viewMode]);
 
   // Modo Sol (Alto Contraste para Uso sob Luz Solar Externa)
   const [sunMode, setSunMode] = useState<boolean>(() => {
@@ -453,6 +493,94 @@ export function TecnicoView() {
       return { degradedClients: [], improvedClients: [], stableCount: 0, totalWithHistory: 0 };
     return analyzePreventiveDegradation(activeAnalysis.clients || []);
   }, [activeAnalysis]);
+
+  // =========================================================================
+  // 4.5. RELATÓRIO DE MELHORIA ANTES × DEPOIS (pós-manutenção)
+  // =========================================================================
+  const interventionBaseline = useMemo(() => {
+    if (!activeAnalysis) return null;
+    void baselineVersion; // dependência intencional: marcar/limpar reavalia
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    return getBaseline(analysisKey);
+  }, [activeAnalysis, baselineVersion]);
+
+  const improvementReport = useMemo(() => {
+    if (!activeAnalysis) return null;
+    return analyzeImprovement(activeAnalysis.clients || [], {
+      baseline: interventionBaseline,
+    });
+  }, [activeAnalysis, interventionBaseline]);
+
+  const pendingUpdateRequest = useMemo(() => {
+    if (!activeAnalysis) return false;
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    return updateRequests.some((r) => r.analysisId === analysisKey && r.status === "pending");
+  }, [activeAnalysis, updateRequests]);
+
+  const handleRequestUpdate = async (note?: string) => {
+    if (!activeAnalysis || !currentCity || !currentOlt) return;
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    const focusedStreet =
+      viewMode === "STREETS" && search.trim()
+        ? streetGroups.find(
+            (g) =>
+              g.street.toLowerCase().includes(search.trim().toLowerCase()) ||
+              g.rawVariants.some((v) => v.toLowerCase().includes(search.trim().toLowerCase())),
+          )?.street
+        : undefined;
+
+    const request: UpdateRequest = {
+      id: `ur-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      analysisId: analysisKey,
+      ponLabel: `${currentCity.name} · ${currentOlt.name} · PON ${activeAnalysis.pon}`,
+      cityName: currentCity.name,
+      oltName: currentOlt.name,
+      pon: activeAnalysis.pon,
+      slot: activeAnalysis.slot,
+      streetFocus: focusedStreet,
+      note,
+      status: "pending",
+      requestedBy: "tecnico",
+      requestedAt: new Date().toISOString(),
+    };
+
+    const result = await createUpdateRequestInDb(request);
+    if (result === "ok") {
+      toast.success("Pedido enviado ao callcenter! Acompanhe o status nesta tela.");
+    } else if (result === "offline") {
+      toast.warning(
+        "Sem conexão com o banco — o pedido ficou salvo no aparelho. Reenvie quando voltar o sinal.",
+      );
+    } else {
+      toast.error("Não foi possível enviar o pedido. Verifique a conexão e tente de novo.");
+    }
+  };
+
+  const handleMarkInterventionStart = () => {
+    if (!activeAnalysis) return;
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    markInterventionStart(analysisKey, activeAnalysis.clients || []);
+    setBaselineVersion((v: number) => v + 1);
+    toast.success("Intervenção iniciada. O sinal atual ficou congelado como referência.");
+  };
+
+  const handleClearBaseline = () => {
+    if (!activeAnalysis) return;
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    clearBaseline(analysisKey);
+    setBaselineVersion((v: number) => v + 1);
+    toast.info("Referência de intervenção encerrada.");
+  };
+
+  const shareImprovementResult = () => {
+    if (!improvementReport || !activeAnalysis) return;
+    const text = formatImprovementWhatsApp(improvementReport, {
+      cityName: currentCity?.name || "Rede",
+      oltName: currentOlt?.name || activeAnalysis.oltName,
+      pon: activeAnalysis.pon,
+    });
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, "_blank");
+  };
 
   // =========================================================================
   // 4. LISTA FILTRADA PELA BUSCA RÁPIDA
@@ -965,6 +1093,15 @@ export function TecnicoView() {
                     id: "PREVENTIVE",
                     label: `Preventivo (${preventiveReport.degradedClients.length})`,
                     icon: TrendingDown,
+                  },
+                  {
+                    id: "IMPROVEMENT",
+                    label: `Melhorias${
+                      improvementReport && improvementReport.recoveredTotal > 0
+                        ? ` (${improvementReport.recoveredTotal})`
+                        : ""
+                    }`,
+                    icon: UsersRound,
                   },
                   {
                     id: "CRITICAL",
@@ -1680,6 +1817,29 @@ export function TecnicoView() {
               </div>
             )}
 
+            {/* ========================================================= */}
+            {/* 4.5 MODO: MELHORIA ANTES × DEPOIS (PÓS-MANUTENÇÃO)      */}
+            {/* ========================================================= */}
+            {viewMode === "IMPROVEMENT" &&
+              improvementReport &&
+              activeAnalysis &&
+              currentCity &&
+              currentOlt && (
+                <ImprovementPanel
+                  report={improvementReport}
+                  sunMode={sunMode}
+                  lastSync={lastSync}
+                  syncing={syncing}
+                  onRefresh={() => void syncNow(true)}
+                  onShare={shareImprovementResult}
+                  onRequestUpdate={(note) => void handleRequestUpdate(note)}
+                  pendingRequest={pendingUpdateRequest}
+                  interventionStartedAt={interventionBaseline?.startedAt ?? null}
+                  onMarkInterventionStart={handleMarkInterventionStart}
+                  onClearBaseline={handleClearBaseline}
+                />
+              )}
+
             {viewMode === "WORKGROUPS" && (
               <div className="space-y-4 pt-1">
                 <WorkGroupPanel analyses={analyses} compact />
@@ -1846,6 +2006,12 @@ export function TecnicoView() {
                   label: "Preventivo",
                   icon: Activity,
                   activeClass: "text-amber-400",
+                },
+                {
+                  id: "IMPROVEMENT",
+                  label: "Melhorias",
+                  icon: UsersRound,
+                  activeClass: "text-emerald-400",
                 },
                 {
                   id: "CRITICAL",
