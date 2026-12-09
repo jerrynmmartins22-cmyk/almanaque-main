@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase";
 import { isAuthenticated } from "@/lib/auth";
-import type { Analysis, City, ClientData, WorkGroup } from "@/types/olt";
+import type { Analysis, City, ClientData, WorkGroup, UpdateRequest } from "@/types/olt";
 import {
   loadAnalysesAsync,
   saveAnalysesAsync,
@@ -10,6 +10,8 @@ import {
   saveHierarchyAsync,
   loadWorkGroupsAsync,
   saveWorkGroupsAsync,
+  loadUpdateRequestsAsync,
+  saveUpdateRequestsAsync,
 } from "@/utils/storage";
 
 /**
@@ -110,6 +112,107 @@ export async function deleteWorkGroupFromDb(id: string): Promise<boolean> {
     return false;
   }
 }
+// ---------------------------------------------------------------------------
+// Solicitações de atualização de telemetria (fila técnico → callcenter)
+// ---------------------------------------------------------------------------
+function mapUpdateRequestRow(row: Record<string, unknown>): UpdateRequest {
+  return {
+    id: row.id as string,
+    analysisId: row.analysis_id as string,
+    ponLabel: row.pon_label as string,
+    cityName: (row.city_name as string) ?? undefined,
+    oltName: (row.olt_name as string) ?? undefined,
+    pon: (row.pon as number) ?? undefined,
+    slot: (row.slot as number) ?? undefined,
+    streetFocus: (row.street_focus as string) ?? undefined,
+    note: (row.note as string) ?? undefined,
+    status: (row.status as UpdateRequest["status"]) ?? "pending",
+    requestedBy: (row.requested_by as string) ?? "tecnico",
+    requestedAt: row.requested_at as string,
+    completedAt: (row.completed_at as string) ?? undefined,
+    completedBy: (row.completed_by as string) ?? undefined,
+  };
+}
+
+export async function fetchUpdateRequestsFromDb(): Promise<UpdateRequest[]> {
+  const supabase = getSupabase();
+  if (!supabase) return loadUpdateRequestsAsync();
+  try {
+    const { data, error } = await supabase
+      .from("update_requests")
+      .select("*")
+      .order("requested_at", { ascending: false })
+      .limit(200);
+    if (error) {
+      console.warn("Erro ao buscar pedidos, usando cache offline:", error.message);
+      return loadUpdateRequestsAsync();
+    }
+    const mapped = (data ?? []).map((row) => mapUpdateRequestRow(row as Record<string, unknown>));
+    await saveUpdateRequestsAsync(mapped);
+    return mapped;
+  } catch {
+    return loadUpdateRequestsAsync();
+  }
+}
+
+/**
+ * Cria um pedido na fila. O técnico roda anônimo — a policy de INSERT
+ * permite `anon` de propósito (migration 0007). Sem conexão, o pedido fica
+ * apenas neste aparelho e o chamador avisa o técnico.
+ */
+export async function createUpdateRequestInDb(
+  request: UpdateRequest,
+): Promise<"ok" | "offline" | "error"> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    await saveUpdateRequestsAsync([request, ...(await loadUpdateRequestsAsync())]);
+    return "offline";
+  }
+  try {
+    const { error } = await supabase.from("update_requests").insert({
+      id: request.id,
+      analysis_id: request.analysisId,
+      pon_label: request.ponLabel,
+      city_name: request.cityName ?? null,
+      olt_name: request.oltName ?? null,
+      pon: request.pon ?? null,
+      slot: request.slot ?? null,
+      street_focus: request.streetFocus ?? null,
+      note: request.note ?? null,
+      status: request.status,
+      requested_by: request.requestedBy,
+    });
+    if (error) {
+      console.error("Erro ao criar pedido de atualização:", error.message);
+      await saveUpdateRequestsAsync([request, ...(await loadUpdateRequestsAsync())]);
+      return "error";
+    }
+    return "ok";
+  } catch {
+    await saveUpdateRequestsAsync([request, ...(await loadUpdateRequestsAsync())]);
+    return "error";
+  }
+}
+
+/** Marca o pedido como concluído/cancelado (callcenter, autenticado). */
+export async function completeUpdateRequestInDb(
+  id: string,
+  status: "done" | "cancelled",
+  completedBy: string,
+): Promise<boolean> {
+  const supabase = getSupabase();
+  if (!supabase) return false;
+  try {
+    const { error } = await supabase
+      .from("update_requests")
+      .update({ status, completed_at: new Date().toISOString(), completed_by: completedBy })
+      .eq("id", id);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Hierarquia
 // ---------------------------------------------------------------------------
@@ -554,12 +657,14 @@ export async function deleteAnalysisFromDb(id: string): Promise<boolean> {
 export function subscribeToRealtimeUpdates(
   onAnalysesChange: () => void,
   onHierarchyChange: () => void,
+  onUpdateRequestsChange?: () => void,
 ) {
   const supabase = getSupabase();
   if (!supabase) return () => {};
 
   let analysesTimer: ReturnType<typeof setTimeout> | null = null;
   let hierarchyTimer: ReturnType<typeof setTimeout> | null = null;
+  let requestsTimer: ReturnType<typeof setTimeout> | null = null;
 
   const debouncedAnalysesChange = () => {
     if (analysesTimer) clearTimeout(analysesTimer);
@@ -573,6 +678,13 @@ export function subscribeToRealtimeUpdates(
     hierarchyTimer = setTimeout(() => {
       onHierarchyChange();
     }, 2000);
+  };
+
+  const debouncedRequestsChange = () => {
+    if (requestsTimer) clearTimeout(requestsTimer);
+    requestsTimer = setTimeout(() => {
+      onUpdateRequestsChange?.();
+    }, 1500);
   };
 
   const channel = supabase
@@ -592,11 +704,17 @@ export function subscribeToRealtimeUpdates(
       { event: "*", schema: "public", table: "hierarchy" },
       debouncedHierarchyChange,
     )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "update_requests" },
+      debouncedRequestsChange,
+    )
     .subscribe();
 
   return () => {
     if (analysesTimer) clearTimeout(analysesTimer);
     if (hierarchyTimer) clearTimeout(hierarchyTimer);
+    if (requestsTimer) clearTimeout(requestsTimer);
     supabase.removeChannel(channel);
   };
 }
