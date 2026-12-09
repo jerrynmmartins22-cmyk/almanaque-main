@@ -87,21 +87,9 @@ import type { City, Analysis, ClientData } from "@/types/olt";
 export const Route = createFileRoute("/")({ component: TecnicoView });
 
 type ViewMode =
-  | "STREETS"
-  | "CASCADE"
-  | "TOPOLOGY"
-  | "MAP"
-  | "PREVENTIVE"
-  | "CRITICAL"
-  | "WORKGROUPS";
+  "STREETS" | "CASCADE" | "TOPOLOGY" | "MAP" | "PREVENTIVE" | "CRITICAL" | "WORKGROUPS";
 export type FiberFilter =
-  | "ALL"
-  | "LOS"
-  | "CRITICAL"
-  | "WARNING"
-  | "HEALTHY"
-  | "STEP_DROP"
-  | "PREVENTIVE";
+  "ALL" | "LOS" | "CRITICAL" | "WARNING" | "HEALTHY" | "STEP_DROP" | "PREVENTIVE";
 
 export function TecnicoView() {
   const { cities, analyses, setAnalyses, loading, syncing, lastSync, isOnline, syncNow } =
@@ -568,80 +556,60 @@ export function TecnicoView() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col antialiased transition-colors ${sunMode ? "sun-mode bg-slate-100 text-slate-950" : "bg-slate-950 text-slate-100"}`}
+      className={`flex min-h-dvh flex-col antialiased ${sunMode ? "sun-mode text-slate-950" : "text-foreground"} bg-background`}
     >
       <Toaster richColors position="top-center" theme={sunMode ? "light" : "dark"} />
 
-      {/* HEADER DE CAMPO - FOCADO EM ESTRUTURA */}
-      {/* HEADER FIXO - ERGONÔMICO PARA CAMPO */}
-      <header
-        className={`sticky top-0 z-40 backdrop-blur-md border-b px-3 sm:px-4 py-2.5 shadow-md ${sunMode ? "bg-white/95 border-slate-300" : "bg-slate-900/95 border-slate-800"}`}
-      >
-        <div className="flex items-center justify-between gap-3 max-w-7xl mx-auto w-full">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className={`h-10 w-10 rounded-xl flex items-center justify-center font-bold shrink-0 border shadow-sm ${
-                sunMode
-                  ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-                  : "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-              }`}
-            >
-              <TrendingDown className="h-5 w-5" />
+      {/* CABEÇALHO DE CAMPO — fixo, alto contraste, opera com uma mão */}
+      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary/40 bg-primary/10 text-primary">
+              <TrendingDown className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1
-                  className={`text-sm sm:text-base font-extrabold tracking-tight truncate ${sunMode ? "text-slate-950" : "text-white"}`}
-                >
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
                   Almanaque FTTH
                 </h1>
                 <Badge
                   variant="outline"
-                  className={`text-[10px] px-1.5 py-0 font-mono font-bold ${
-                    sunMode
-                      ? "border-slate-400 bg-slate-200 text-slate-900"
-                      : "border-emerald-500/40 text-emerald-300 bg-emerald-950/40"
-                  }`}
+                  className="px-1.5 py-0 font-mono text-[10px] font-medium text-muted-foreground"
                 >
                   CAMPO
                 </Badge>
                 {isOnline ? (
                   <Badge
                     variant="outline"
-                    className={`text-[10px] px-2 py-0 font-mono flex items-center gap-1.5 ${
-                      sunMode
-                        ? "border-emerald-600 text-emerald-800 bg-emerald-100"
-                        : "border-emerald-500/40 text-emerald-300 bg-emerald-950/40"
-                    }`}
+                    className="flex items-center gap-1.5 border-[color:var(--status-online)]/40 px-2 py-0 font-mono text-[10px] text-[color:var(--status-online)]"
                   >
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-[color:var(--status-online)]"
+                      aria-hidden="true"
+                    />
                     ONLINE
                   </Badge>
                 ) : (
                   <Badge
                     variant="outline"
-                    className="text-[10px] px-2 py-0 border-amber-500 text-amber-900 font-mono flex items-center gap-1.5 bg-amber-100 font-bold"
+                    className="flex items-center gap-1.5 border-[color:var(--status-warning)]/45 px-2 py-0 font-mono text-[10px] text-[color:var(--status-warning)]"
                   >
-                    <WifiOff className="h-3 w-3 text-amber-600" />
+                    <WifiOff className="h-3 w-3" aria-hidden="true" />
                     OFFLINE
                   </Badge>
                 )}
               </div>
-              <p
-                className={`text-xs font-mono mt-0.5 truncate ${sunMode ? "text-slate-700 font-semibold" : "text-slate-300"}`}
-              >
+              <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
                 {syncing ? (
-                  <span className="text-emerald-500 animate-pulse font-medium">
-                    Sincronizando dados...
-                  </span>
+                  <span className="text-primary">Sincronizando dados…</span>
                 ) : !isOnline ? (
-                  <span className="text-amber-600 font-bold">
-                    Cache Local (
-                    {lastSync.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })})
+                  <span className="text-[color:var(--status-warning)]">
+                    Cache local ·{" "}
+                    {lastSync.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                   </span>
                 ) : (
                   <span>
-                    Sincronizado:{" "}
+                    Sincronizado às{" "}
                     {lastSync.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                   </span>
                 )}
@@ -649,55 +617,51 @@ export function TecnicoView() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {/* TOGGLE MODO SOL (Alto Contraste para Luz Solar Extrema) */}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={toggleSunMode}
-              className={`h-11 px-3 text-xs sm:text-sm rounded-xl font-bold gap-1.5 transition-all shadow-sm active:scale-95 ${
+              aria-pressed={sunMode}
+              className={`h-11 gap-1.5 px-2.5 sm:w-auto sm:px-3 ${
                 sunMode
-                  ? "bg-amber-400 text-slate-950 border-amber-500 shadow-md font-extrabold"
-                  : "bg-slate-900 text-slate-200 border-slate-700 hover:text-white hover:bg-slate-800"
+                  ? "border-[color:var(--status-warning)]/60 text-[color:var(--status-warning)]"
+                  : ""
               }`}
-              title="Alternar Modo Sol (Contraste Máximo para Trabalho sob Luz Solar)"
+              title="Modo Sol: contraste máximo para uso sob luz solar"
             >
               {sunMode ? (
-                <Sun className="h-4 w-4 fill-amber-500 text-slate-950" />
+                <Sun className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <SunMedium className="h-4 w-4 text-amber-400" />
+                <SunMedium className="h-4 w-4" aria-hidden="true" />
               )}
-              <span className="hidden xs:inline">{sunMode ? "Modo Sol" : "Sol"}</span>
+              <span className="hidden sm:inline">{sunMode ? "Modo Sol" : "Sol"}</span>
             </Button>
 
             <Button
               variant="outline"
               size="sm"
-              className={`h-11 px-3.5 text-xs sm:text-sm gap-1.5 shadow-sm rounded-xl font-bold active:scale-95 transition-all ${
-                sunMode
-                  ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700"
-                  : "text-emerald-300 hover:text-white border-emerald-500/40 bg-emerald-950/30 hover:bg-emerald-600"
-              }`}
+              className="h-11 gap-1.5 px-2.5 sm:px-3"
               onClick={() => setGlobalSearchOpen(true)}
               title="Buscar rua, cliente, ONU ou PPPoE"
             >
-              <Search className="h-4 w-4" />
-              <span>Buscar</span>
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Buscar</span>
             </Button>
 
             <Button
               variant="outline"
               size="sm"
-              className={`h-11 px-3 text-xs sm:text-sm rounded-xl gap-1.5 active:scale-95 transition-all font-semibold ${
-                sunMode
-                  ? "bg-slate-200 hover:bg-slate-300 text-slate-900 border-slate-400"
-                  : "text-slate-200 hover:text-white hover:bg-slate-800 border-slate-700 bg-slate-900"
-              }`}
+              className="h-11 w-11 px-0"
               onClick={() => syncNow(true)}
               disabled={syncing}
               title="Atualizar dados do Supabase"
+              aria-label="Atualizar dados do Supabase"
             >
-              <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin text-emerald-400" : ""}`} />
+              <RefreshCw
+                className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
             </Button>
           </div>
         </div>
@@ -720,50 +684,38 @@ export function TecnicoView() {
         <button
           type="button"
           onClick={() => setInfraDrawerOpen(true)}
-          className={`w-full min-h-[52px] px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] ${
+          className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors active:scale-[0.99] ${
             sunMode
-              ? "bg-white border-slate-300 text-slate-950 shadow-sm"
-              : "bg-[#111827] border-white/[0.1] text-slate-100 hover:border-white/20"
+              ? "border-slate-300 bg-white text-slate-950"
+              : "border-border bg-card text-foreground hover:border-primary/50"
           }`}
           aria-label="Selecionar Cidade, OLT e Porta PON"
         >
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-sm font-bold truncate">
-              <MapPin className="h-4 w-4 text-emerald-400 shrink-0" />
+            <div className="flex items-center gap-1.5 text-sm font-semibold">
+              <MapPin className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
               <span className="truncate">
-                {currentCity?.name || "Cidade"} • {currentOlt?.name || "OLT"} •{" "}
+                {currentCity?.name || "Cidade"} · {currentOlt?.name || "OLT"} ·{" "}
                 {activeAnalysis ? `PON ${activeAnalysis.pon}` : "Selecionar PON"}
               </span>
             </div>
             {activeAnalysis && (
-              <div
-                className={`text-xs font-mono mt-0.5 flex items-center gap-2 ${
-                  sunMode ? "text-slate-700" : "text-slate-300"
-                }`}
-              >
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
                 <span>
                   S{activeAnalysis.slot}/P{activeAnalysis.pon}
                 </span>
-                <span>•</span>
                 <span>
                   Média:{" "}
-                  <strong className={sunMode ? "text-emerald-700" : "text-emerald-400"}>
+                  <strong className="text-[color:var(--status-online)]">
                     {stats.avgRx !== 0 ? `${stats.avgRx.toFixed(1)} dBm` : "—"}
                   </strong>
                 </span>
-                <span>•</span>
                 <span>{streetGroups.length} Ruas</span>
               </div>
             )}
           </div>
-          <div
-            className={`h-9 w-9 rounded-lg border flex items-center justify-center shrink-0 ${
-              sunMode
-                ? "bg-slate-100 border-slate-300 text-slate-800"
-                : "bg-[#0B1120] border-white/[0.08] text-slate-300"
-            }`}
-          >
-            <ChevronDown className="h-4 w-4" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface-sunken text-muted-foreground">
+            <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </div>
         </button>
 
@@ -773,7 +725,7 @@ export function TecnicoView() {
             className={
               sunMode
                 ? "bg-white text-slate-950 border-slate-300 max-h-[85vh]"
-                : "bg-[#0B1120] text-slate-100 border-white/[0.1] max-h-[85vh]"
+                : "bg-surface-sunken text-slate-100 border-white/[0.1] max-h-[85vh]"
             }
           >
             <DrawerHeader className="text-left pb-2">
@@ -802,7 +754,7 @@ export function TecnicoView() {
                     className={`w-full min-h-[44px] rounded-xl border px-3 text-sm font-semibold ${
                       sunMode
                         ? "bg-slate-50 border-slate-300 text-slate-950"
-                        : "bg-[#111827] border-white/[0.1] text-white"
+                        : "bg-card border-white/[0.1] text-white"
                     }`}
                   >
                     {cities.length === 0 ? (
@@ -827,7 +779,7 @@ export function TecnicoView() {
                     className={`w-full min-h-[44px] rounded-xl border px-3 text-sm font-semibold ${
                       sunMode
                         ? "bg-slate-50 border-slate-300 text-slate-950"
-                        : "bg-[#111827] border-white/[0.1] text-white"
+                        : "bg-card border-white/[0.1] text-white"
                     }`}
                   >
                     {availableOlts.length === 0 ? (
@@ -879,10 +831,10 @@ export function TecnicoView() {
                               : criticalCount > 0
                                 ? sunMode
                                   ? "bg-rose-50 border-rose-300 text-slate-900"
-                                  : "bg-[#111827] border-rose-500/45 text-slate-100"
+                                  : "bg-card border-rose-500/45 text-slate-100"
                                 : sunMode
                                   ? "bg-slate-50 border-slate-300 text-slate-900"
-                                  : "bg-[#111827] border-white/[0.08] text-slate-200"
+                                  : "bg-card border-white/[0.08] text-slate-200"
                           }`}
                         >
                           <div className="flex items-center justify-between text-sm font-bold">
@@ -952,7 +904,7 @@ export function TecnicoView() {
                           : "bg-white text-slate-950 border-white font-bold"
                         : sunMode
                           ? "bg-white border-slate-300 text-slate-900 hover:bg-slate-100"
-                          : "bg-[#111827] border-white/[0.08] text-slate-200 hover:border-white/20"
+                          : "bg-card border-white/[0.08] text-slate-200 hover:border-white/20"
                     }`}
                   >
                     <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${chip.dot}`} />
@@ -985,7 +937,7 @@ export function TecnicoView() {
                 className={`pl-10 pr-12 h-11 rounded-xl text-sm font-medium ${
                   sunMode
                     ? "bg-white border-slate-300 text-slate-950 placeholder:text-slate-500"
-                    : "bg-[#111827] border-white/[0.1] text-white placeholder:text-slate-400"
+                    : "bg-card border-white/[0.1] text-white placeholder:text-slate-400"
                 }`}
               />
               {search && (
@@ -1032,7 +984,7 @@ export function TecnicoView() {
                     className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 shrink-0 border transition-colors ${
                       active
                         ? "bg-emerald-500 text-slate-950 border-emerald-400 font-bold"
-                        : "bg-[#111827] border-white/[0.08] text-slate-200 hover:border-white/20"
+                        : "bg-card border-white/[0.08] text-slate-200 hover:border-white/20"
                     }`}
                   >
                     <Icon className="h-4 w-4" />
@@ -1140,7 +1092,7 @@ export function TecnicoView() {
                             className={`h-11 px-4 text-sm rounded-xl font-bold gap-2 active:scale-95 transition-colors flex-1 sm:flex-initial ${
                               sunMode
                                 ? "bg-slate-100 border-slate-400 text-slate-900 hover:bg-slate-200"
-                                : "border-white/[0.12] text-slate-100 bg-[#0B1120] hover:bg-white/[0.08]"
+                                : "border-white/[0.12] text-slate-100 bg-surface-sunken hover:bg-white/[0.08]"
                             }`}
                           >
                             <Navigation className="h-4 w-4 text-sky-400" />
@@ -1295,7 +1247,7 @@ export function TecnicoView() {
                                 className={`rounded-xl border overflow-hidden ${
                                   sunMode
                                     ? "bg-white border-slate-300"
-                                    : "bg-[#111827] border-white/[0.1]"
+                                    : "bg-card border-white/[0.1]"
                                 }`}
                               >
                                 {/* CABEÇALHO RECOLHÍVEL DO EDIFÍCIO / CONDOMÍNIO */}
@@ -1303,7 +1255,7 @@ export function TecnicoView() {
                                   className={`p-3 flex items-start justify-between gap-2.5 ${
                                     sunMode
                                       ? "bg-indigo-50 border-b border-slate-200"
-                                      : "bg-[#0B1120]/80 border-b border-white/[0.06]"
+                                      : "bg-surface-sunken/80 border-b border-white/[0.06]"
                                   }`}
                                 >
                                   <button
@@ -1369,7 +1321,7 @@ export function TecnicoView() {
                                         `${group.neighborhood} Nº ${point.displayNumber}`,
                                       )
                                     }
-                                    className="h-11 w-11 rounded-xl border-white/[0.1] bg-[#111827] text-emerald-400 hover:bg-emerald-500/15 shrink-0"
+                                    className="h-11 w-11 rounded-xl border-white/[0.1] bg-card text-emerald-400 hover:bg-emerald-500/15 shrink-0"
                                     title="Abrir condomínio no Maps"
                                   >
                                     <ExternalLink className="h-4 w-4" />
@@ -1883,7 +1835,7 @@ export function TecnicoView() {
               : "bg-slate-950/95 border-slate-800 text-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.65)]"
           }`}
         >
-          <div className="grid grid-cols-6 gap-1 max-w-md mx-auto">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 max-w-md mx-auto">
             {(
               [
                 { id: "STREETS", label: "Ruas", icon: MapPin, activeClass: "text-emerald-400" },
@@ -1916,7 +1868,7 @@ export function TecnicoView() {
                   key={item.id}
                   type="button"
                   onClick={() => setViewMode(item.id)}
-                  className={`flex flex-col items-center justify-center min-h-[44px] rounded-xl text-[11px] font-semibold transition-colors active:scale-95 ${
+                  className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl text-xs font-semibold transition-colors active:scale-95 ${
                     isActive
                       ? sunMode
                         ? "bg-slate-900 text-white"

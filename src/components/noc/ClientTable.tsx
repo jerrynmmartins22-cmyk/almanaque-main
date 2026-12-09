@@ -49,7 +49,9 @@ export function ClientTable({
   onMigrate?: (clientIds: string[], target: MigrationTarget) => void;
   ponVerdict?: string;
 }) {
-  const [view, setView] = useState<"grid" | "table">("grid");
+  const [view, setView] = useState<"grid" | "table">(() =>
+    typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? "table" : "grid",
+  );
   const [tablePreset, setTablePreset] = useState<"support" | "engineering">("engineering");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [migrateOpen, setMigrateOpen] = useState(false);
@@ -171,7 +173,7 @@ export function ClientTable({
         <PrintReport clients={clients} oltInfo={clients[0]?.oltInfo} />
       </div>
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#111827] border border-white/[0.08] print:hidden">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 px-3.5 py-2.5 rounded-xl bg-card border border-white/[0.08] print:hidden [&_button]:min-h-11 sm:[&_button]:min-h-8">
         <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
           <span className="text-xs font-medium text-slate-400 tabular-nums">
             Exibindo <strong className="text-slate-100 font-semibold">{clients.length}</strong> de{" "}
@@ -187,7 +189,7 @@ export function ClientTable({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-xs text-slate-300"
+                className="h-11 sm:h-7 px-2 text-xs text-slate-300"
                 onClick={selectAll}
               >
                 Todos ({clients.length})
@@ -195,7 +197,7 @@ export function ClientTable({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-xs text-slate-400"
+                className="h-11 sm:h-7 px-2 text-xs text-slate-400"
                 onClick={clearSelection}
               >
                 <X className="h-3 w-3 mr-1" /> Limpar
@@ -203,14 +205,14 @@ export function ClientTable({
               {onMigrate && cities && (
                 <Popover open={migrateOpen} onOpenChange={setMigrateOpen}>
                   <PopoverTrigger asChild>
-                    <Button size="sm" className="h-7 px-2.5 text-xs gap-1.5">
+                    <Button size="sm" className="h-11 md:h-7 px-2.5 text-xs gap-1.5">
                       <ArrowRightLeft className="h-3.5 w-3.5" />
                       Migrar
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent
                     align="start"
-                    className="w-80 p-0 max-h-[400px] overflow-y-auto bg-[#111827] border-white/[0.1]"
+                    className="w-80 p-0 max-h-[400px] overflow-y-auto bg-card border-white/[0.1]"
                   >
                     <div className="p-3 border-b border-white/[0.08]">
                       <div className="text-xs font-bold text-slate-100">Selecionar PON destino</div>
@@ -233,7 +235,7 @@ export function ClientTable({
           <Button
             variant="outline"
             size="sm"
-            className="h-8 px-3 gap-1.5 whitespace-nowrap text-xs border-white/[0.1] bg-[#0B1120] text-slate-200 hover:bg-white/[0.06] hover:text-white"
+            className="h-11 md:h-8 px-3 gap-1.5 whitespace-nowrap text-xs border-white/[0.1] bg-surface-sunken text-slate-200 hover:bg-white/[0.06] hover:text-white"
             onClick={handleCopy}
           >
             {copied ? (
@@ -246,7 +248,7 @@ export function ClientTable({
           <Button
             variant="outline"
             size="sm"
-            className="h-8 px-3 gap-1.5 whitespace-nowrap text-xs border-white/[0.1] bg-[#0B1120] text-slate-200 hover:bg-white/[0.06] hover:text-white"
+            className="h-11 md:h-8 px-3 gap-1.5 whitespace-nowrap text-xs border-white/[0.1] bg-surface-sunken text-slate-200 hover:bg-white/[0.06] hover:text-white"
             onClick={handlePrint}
           >
             <Printer className="h-3.5 w-3.5 text-slate-400" />
@@ -254,7 +256,7 @@ export function ClientTable({
           </Button>
 
           {view === "table" && (
-            <div className="flex items-center rounded-lg border border-white/[0.08] p-0.5 bg-[#0B1120] text-xs font-medium">
+            <div className="flex items-center rounded-lg border border-white/[0.08] p-0.5 bg-surface-sunken text-xs font-medium">
               <button
                 type="button"
                 onClick={() => setTablePreset("support")}
@@ -282,12 +284,12 @@ export function ClientTable({
             </div>
           )}
 
-          <div className="flex items-center rounded-lg border border-white/[0.08] p-0.5 bg-[#0B1120]">
+          <div className="flex items-center rounded-lg border border-white/[0.08] p-0.5 bg-surface-sunken">
             <button
               type="button"
               onClick={() => setView("grid")}
               className={cn(
-                "h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-xs font-medium transition-colors",
+                "h-11 md:h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-xs font-medium transition-colors",
                 view === "grid"
                   ? "bg-white/[0.12] text-white"
                   : "text-slate-400 hover:text-slate-200",
@@ -301,7 +303,7 @@ export function ClientTable({
               type="button"
               onClick={() => setView("table")}
               className={cn(
-                "h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-xs font-medium transition-colors",
+                "h-11 md:h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-xs font-medium transition-colors",
                 view === "table"
                   ? "bg-white/[0.12] text-white"
                   : "text-slate-400 hover:text-slate-200",
@@ -329,9 +331,9 @@ export function ClientTable({
           ))}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#111827]">
+        <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-card">
           <table className="w-full text-xs">
-            <thead className="bg-[#0B1120] text-xs uppercase tracking-wider text-slate-400 border-b border-white/[0.08]">
+            <thead className="bg-surface-sunken text-xs uppercase tracking-wider text-slate-400 border-b border-white/[0.08]">
               <tr>
                 <th className="px-3 py-2.5 w-8">
                   <Checkbox

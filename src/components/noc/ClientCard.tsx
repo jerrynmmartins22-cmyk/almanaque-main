@@ -157,7 +157,7 @@ export function ClientCard({
   return (
     <Card
       className={cn(
-        "relative overflow-hidden group transition-colors duration-200 bg-[#111827] flex flex-col h-full shadow-sm",
+        "relative overflow-hidden group transition-colors duration-200 bg-card flex flex-col h-full shadow-sm",
         isSelected
           ? "ring-2 ring-sky-500/60 border-sky-500/60"
           : isCardCritical
@@ -233,7 +233,7 @@ export function ClientCard({
                   <TooltipTrigger>
                     <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
                   </TooltipTrigger>
-                  <TooltipContent className="text-xs bg-[#0B1120] text-amber-300 border border-amber-500/30 font-medium">
+                  <TooltipContent className="text-xs bg-surface-sunken text-amber-300 border border-amber-500/30 font-medium">
                     Match Fuzzy: {Math.round(client.ppoeMatch.similarity * 100)}%
                   </TooltipContent>
                 </Tooltip>
@@ -265,7 +265,7 @@ export function ClientCard({
 
       {/* Endereço (sem bordas externas, apenas linha divisória sutil) */}
       {(client.street || client.neighborhood) && (
-        <div className="px-4 py-2.5 border-t border-white/[0.05] bg-[#0B1120]/40 flex items-center justify-between gap-2 group/addr">
+        <div className="px-4 py-2.5 border-t border-white/[0.05] bg-surface-sunken/40 flex items-center justify-between gap-2 group/addr">
           <div className="flex items-start gap-2 min-w-0 flex-1">
             <MapPin className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
             <div className="min-w-0 leading-[1.4]">
@@ -310,7 +310,7 @@ export function ClientCard({
       )}
 
       {/* Área Central de Métricas: Grade limpa de 2 colunas (Sinal Ótico vs Hardware) */}
-      <div className="p-4 border-t border-white/[0.05] bg-[#0B1120]/70 grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1 items-center">
+      <div className="p-4 border-t border-white/[0.05] bg-surface-sunken/70 grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1 items-center">
         {/* Coluna Esquerda: Sinal Ótico */}
         <div className="space-y-1.5">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -392,7 +392,7 @@ export function ClientCard({
       </div>
 
       {/* Rodapé limpo: Serial discreto à esquerda + ações Rede e Relatório à direita */}
-      <div className="px-4 py-2.5 border-t border-white/[0.05] bg-[#0B1120] flex items-center justify-between gap-2">
+      <div className="px-4 py-2.5 border-t border-white/[0.05] bg-surface-sunken flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -421,7 +421,7 @@ export function ClientCard({
                 <TooltipTrigger>
                   <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
                 </TooltipTrigger>
-                <TooltipContent className="bg-[#0B1120] text-rose-200 border border-rose-500/40 text-xs p-2 max-w-[220px]">
+                <TooltipContent className="bg-surface-sunken text-rose-200 border border-rose-500/40 text-xs p-2 max-w-[220px]">
                   {defectReason || "Possível defeito físico detectado"}
                 </TooltipContent>
               </Tooltip>
@@ -447,7 +447,7 @@ export function ClientCard({
           <Button
             variant="outline"
             size="sm"
-            className="h-8 px-3 text-xs font-medium text-slate-200 border-white/[0.1] bg-[#111827] hover:bg-white/[0.08] hover:text-white gap-1.5 rounded-lg"
+            className="h-8 px-3 text-xs font-medium text-slate-200 border-white/[0.1] bg-card hover:bg-white/[0.08] hover:text-white gap-1.5 rounded-lg"
             onClick={() => setShowTelemetry(true)}
           >
             <FileText className="h-3.5 w-3.5 text-slate-400" />

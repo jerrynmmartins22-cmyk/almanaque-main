@@ -280,7 +280,7 @@ export const OpticalPowerGauge: React.FC<OpticalPowerGaugeProps> = ({
         <div className="text-[11px] font-mono mt-1 text-right">
           {info.isOverload ? (
             <span className="text-purple-300 font-bold bg-purple-950/60 px-1.5 py-0.5 rounded border border-purple-500/40">
-              ⚠️ Risco de saturação do laser
+              Risco de saturação do laser
             </span>
           ) : (
             <span
@@ -309,10 +309,10 @@ export const OpticalPowerGauge: React.FC<OpticalPowerGaugeProps> = ({
               info.isOverload
                 ? "bg-purple-500"
                 : info.tier === "EXCELLENT" || info.tier === "GOOD"
-                  ? "bg-gradient-to-r from-emerald-500 to-emerald-400"
+                  ? "bg-[color:var(--status-online)]"
                   : info.tier === "WARNING"
-                    ? "bg-gradient-to-r from-amber-500 to-amber-400"
-                    : "bg-gradient-to-r from-rose-600 to-rose-400"
+                    ? "bg-[color:var(--status-warning)]"
+                    : "bg-[color:var(--status-critical)]"
             }`}
             style={{
               width: `${Math.max(5, Math.min(100, Math.round(((actualPower + 30) / 22) * 100)))}%`,

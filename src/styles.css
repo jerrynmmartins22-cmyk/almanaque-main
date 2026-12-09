@@ -18,13 +18,31 @@
  * 2. Register it in @theme inline as --color-<name>: var(--<name>)
  */
 
-  @keyframes pulse-subtle {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.8; }
+@keyframes pulse-subtle {
+  0%,
+  100% {
+    opacity: 1;
   }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+/* Transição de entrada usada em conteúdo que muda de estado (painéis, gavetas). */
+@keyframes surface-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 
 @theme inline {
   --animate-pulse-subtle: pulse-subtle 3s ease-in-out infinite;
+  --animate-surface-enter: surface-enter 180ms cubic-bezier(0.2, 0, 0, 1);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -72,83 +90,104 @@
   --color-status-critical: var(--status-critical);
   --color-status-offline: var(--status-offline);
   --color-status-dying: var(--status-dying);
+
+  /* Superfícies: base, elevada ealways plana para densidade de dashboard. */
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+
+  /* Tipografia */
+  --font-sans:
+    "Inter var", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
 :root {
-   --radius: 1rem;
-   /* Midnight Blue Cyber Dashboard Identidade Visual */
-   --cyber-black: #02060E;
-   --cyber-blue-deep: #0356C5;
-   --cyber-blue-navy: #0A1F4D;
-   --cyber-blue-electric: #1E6FFF;
-   --cyber-blue-light: #4A8DFF;
-   --cyber-text: #DCE8FF;
+  --radius: 0.625rem;
 
-   --background: oklch(0.08 0.02 258); /* #02060E approx */
-   --foreground: oklch(0.92 0.02 240); /* #DCE8FF approx */
-   --card: oklch(0.18 0.04 250 / 40%);
-   --card-foreground: oklch(0.92 0.02 240);
-   --popover: oklch(0.18 0.04 250);
-   --popover-foreground: oklch(0.92 0.02 240);
-   --primary: oklch(0.55 0.25 250); /* #1E6FFF approx */
-   --primary-foreground: oklch(0.98 0.01 250);
-   --secondary: oklch(0.22 0.08 250 / 60%);
-   --secondary-foreground: oklch(0.92 0.02 240);
-   --muted: oklch(0.25 0.04 250 / 30%);
-   --muted-foreground: oklch(0.70 0.04 240);
-   --accent: oklch(0.55 0.25 250 / 20%);
-   --accent-foreground: oklch(0.55 0.25 250);
-   --destructive: oklch(0.65 0.24 25);
-   --destructive-foreground: oklch(0.98 0.01 250);
-   --border: oklch(0.55 0.25 250 / 20%);
-   --input: oklch(0.55 0.25 250 / 15%);
-   --ring: oklch(0.55 0.25 250);
-   
-   --sidebar: oklch(0.12 0.03 255);
-   --sidebar-foreground: oklch(0.92 0.02 240);
-   --sidebar-primary: oklch(0.55 0.25 250);
-   --sidebar-primary-foreground: oklch(0.98 0.01 250);
-   --sidebar-accent: oklch(0.55 0.25 250 / 15%);
-   --sidebar-accent-foreground: oklch(0.92 0.02 240);
-   --sidebar-border: oklch(0.55 0.25 250 / 10%);
-   --sidebar-ring: oklch(0.55 0.25 250);
+  /* Almanaque — Instrumento de campo.
+    * Identidade: azul operacional frio (rede/instrumentação) + âmbar de alerta.
+    * Verde/vermelho ficam reservados ao estado físico do enlace (semáforo óptico).
+    */
+  --font-display: "Inter var", "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  /* Status semantic tokens */
-  --status-online: oklch(0.78 0.18 155);
-  --status-warning: oklch(0.80 0.17 85);
-  --status-critical: oklch(0.65 0.24 25);
-  --status-offline: oklch(0.55 0.02 250);
-  --status-dying: oklch(0.72 0.20 45);
+  --background: oklch(0.17 0.018 255);
+  --foreground: oklch(0.95 0.008 255);
+  --card: oklch(0.22 0.016 255);
+  --card-foreground: oklch(0.95 0.008 255);
+  --popover: oklch(0.21 0.016 255);
+  --popover-foreground: oklch(0.95 0.008 255);
+  --primary: oklch(0.62 0.16 250);
+  --primary-foreground: oklch(0.16 0.03 255);
+  --secondary: oklch(0.28 0.022 255);
+  --secondary-foreground: oklch(0.93 0.01 255);
+  --muted: oklch(0.28 0.018 255);
+  --muted-foreground: oklch(0.72 0.018 255);
+  --accent: oklch(0.32 0.03 250);
+  --accent-foreground: oklch(0.95 0.01 250);
+  --destructive: oklch(0.65 0.2 25);
+  --destructive-foreground: oklch(0.98 0.01 250);
+  --border: oklch(0.32 0.018 255);
+  --input: oklch(0.3 0.016 255);
+  --ring: oklch(0.62 0.16 250);
+
+  --surface: oklch(0.22 0.016 255);
+  --surface-raised: oklch(0.26 0.018 255);
+  --surface-sunken: oklch(0.19 0.016 255);
+
+  --sidebar: oklch(0.2 0.016 255);
+  --sidebar-foreground: oklch(0.95 0.008 255);
+  --sidebar-primary: oklch(0.62 0.16 250);
+  --sidebar-primary-foreground: oklch(0.16 0.03 255);
+  --sidebar-accent: oklch(0.32 0.03 250);
+  --sidebar-accent-foreground: oklch(0.95 0.01 250);
+  --sidebar-border: oklch(0.32 0.018 255);
+  --sidebar-ring: oklch(0.62 0.16 250);
+
+  /* Semantic status tokens — estado físico do enlace (nunca decoração). */
+  --status-online: oklch(0.78 0.16 155);
+  --status-warning: oklch(0.8 0.15 85);
+  --status-critical: oklch(0.68 0.19 25);
+  --status-offline: oklch(0.58 0.015 255);
+  --status-dying: oklch(0.75 0.17 45);
 }
 
 .dark {
-  --background: oklch(0.08 0.02 258);
-  --foreground: oklch(0.92 0.02 240);
-  --card: oklch(0.18 0.04 250 / 40%);
-  --card-foreground: oklch(0.92 0.02 240);
-  --popover: oklch(0.18 0.04 250);
-  --popover-foreground: oklch(0.92 0.02 240);
-  --primary: oklch(0.55 0.25 250);
-  --primary-foreground: oklch(0.98 0.01 250);
-  --secondary: oklch(0.22 0.08 250 / 60%);
-  --secondary-foreground: oklch(0.92 0.02 240);
-  --muted: oklch(0.25 0.04 250 / 30%);
-  --muted-foreground: oklch(0.70 0.04 240);
-  --accent: oklch(0.55 0.25 250 / 20%);
-  --accent-foreground: oklch(0.55 0.25 250);
-  --destructive: oklch(0.65 0.24 25);
+  --background: oklch(0.17 0.018 255);
+  --foreground: oklch(0.95 0.008 255);
+  --card: oklch(0.22 0.016 255);
+  --card-foreground: oklch(0.95 0.008 255);
+  --popover: oklch(0.21 0.016 255);
+  --popover-foreground: oklch(0.95 0.008 255);
+  --primary: oklch(0.62 0.16 250);
+  --primary-foreground: oklch(0.16 0.03 255);
+  --secondary: oklch(0.28 0.022 255);
+  --secondary-foreground: oklch(0.93 0.01 255);
+  --muted: oklch(0.28 0.018 255);
+  --muted-foreground: oklch(0.72 0.018 255);
+  --accent: oklch(0.32 0.03 250);
+  --accent-foreground: oklch(0.95 0.01 250);
+  --destructive: oklch(0.65 0.2 25);
   --destructive-foreground: oklch(0.98 0.01 250);
-  --border: oklch(0.55 0.25 250 / 20%);
-  --input: oklch(0.55 0.25 250 / 15%);
-  --ring: oklch(0.55 0.25 250);
-  --sidebar: oklch(0.12 0.03 255);
-  --sidebar-foreground: oklch(0.92 0.02 240);
-  --sidebar-primary: oklch(0.55 0.25 250);
-  --sidebar-primary-foreground: oklch(0.98 0.01 250);
-  --sidebar-accent: oklch(0.55 0.25 250 / 15%);
-  --sidebar-accent-foreground: oklch(0.92 0.02 240);
-  --sidebar-border: oklch(0.55 0.25 250 / 10%);
-  --sidebar-ring: oklch(0.55 0.25 250);
+  --border: oklch(0.32 0.018 255);
+  --input: oklch(0.3 0.016 255);
+  --ring: oklch(0.62 0.16 250);
+  --surface: oklch(0.22 0.016 255);
+  --surface-raised: oklch(0.26 0.018 255);
+  --surface-sunken: oklch(0.19 0.016 255);
+  --sidebar: oklch(0.2 0.016 255);
+  --sidebar-foreground: oklch(0.95 0.008 255);
+  --sidebar-primary: oklch(0.62 0.16 250);
+  --sidebar-primary-foreground: oklch(0.16 0.03 255);
+  --sidebar-accent: oklch(0.32 0.03 250);
+  --sidebar-accent-foreground: oklch(0.95 0.01 250);
+  --sidebar-border: oklch(0.32 0.018 255);
+  --sidebar-ring: oklch(0.62 0.16 250);
+  --status-online: oklch(0.78 0.16 155);
+  --status-warning: oklch(0.8 0.15 85);
+  --status-critical: oklch(0.68 0.19 25);
+  --status-offline: oklch(0.58 0.015 255);
+  --status-dying: oklch(0.75 0.17 45);
 }
 
 @layer base {
@@ -156,60 +195,49 @@
     border-color: var(--color-border);
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    background: #02060E;
-    min-height: 100vh;
+    background: var(--background);
     color: var(--color-foreground);
-    font-feature-settings: "ss01", "cv11";
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
-  @media (min-width: 768px) {
-    body {
-      background: linear-gradient(135deg, #02060E 0%, #071633 40%, #0356C5 100%);
-      background-attachment: fixed;
-    }
+  /* Foco visível e consistente em toda a interface (WCAG 2.4.7). */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
   }
 
-  .glass-card {
-    background: rgba(5, 12, 30, 0.96);
-    border: 1px solid rgba(30, 111, 255, 0.3);
-    box-shadow: 0 8px 24px 0 rgba(0, 0, 0, 0.7);
-    border-radius: 1rem;
-  }
-
-  @media (min-width: 768px) {
-    .glass-card {
-      backdrop-filter: blur(16px);
-      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8), inset 0 0 15px rgba(30, 111, 255, 0.05);
-    }
-  }
-
-  .glow-blue {
-    box-shadow: 0 0 15px rgba(30, 111, 255, 0.4);
-  }
-
-  .neon-text {
-    text-shadow: 0 0 8px rgba(30, 111, 255, 0.6);
-  }
-
-  .btn-cyber {
-    background: #1E6FFF;
-    box-shadow: 0 0 10px rgba(30, 111, 255, 0.3);
-    transition: all 0.3s ease;
-  }
-
-  .btn-cyber:hover {
-    box-shadow: 0 0 20px rgba(30, 111, 255, 0.6);
-    transform: translateY(-1px);
-  }
-
+  /* Números tabulares: evita salto de layout em colunas de medição. */
   .font-mono {
-    font-family: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* Superfície padrão do sistema: plana, com borda em vez de sombra difusa. */
+  .surface-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .surface-panel-raised {
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
   }
 }
 
@@ -221,12 +249,18 @@
   --card-foreground: oklch(0.12 0.02 250);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.12 0.02 250);
+  --primary: oklch(0.48 0.16 250);
+  --primary-foreground: oklch(0.99 0.01 250);
   --secondary: oklch(0.94 0.01 240);
   --secondary-foreground: oklch(0.15 0.02 250);
   --muted: oklch(0.94 0.01 240);
   --muted-foreground: oklch(0.32 0.02 250);
   --border: oklch(0.75 0.02 240);
   --input: oklch(0.85 0.01 240);
+  --surface: oklch(1 0 0);
+  --surface-raised: oklch(0.97 0.005 240);
+  --surface-sunken: oklch(0.96 0.008 240);
+  --ring: oklch(0.48 0.16 250);
 
   background: #f8fafc !important;
   color: #020617 !important;
@@ -235,7 +269,7 @@
 .sun-mode .glass-card {
   background: #ffffff !important;
   border-color: #94a3b8 !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+  box-shadow: none !important;
   backdrop-filter: none !important;
 }
 
@@ -278,7 +312,9 @@
 
 /* Respeito a usuários sensíveis a movimento */
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after {
+  *,
+  ::before,
+  ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -287,7 +323,9 @@
 }
 
 @layer base {
-  #lovable-badge { display: none !important; }
+  #lovable-badge {
+    display: none !important;
+  }
 }
 
 @layer utilities {
@@ -298,22 +336,22 @@
       height: 10px;
     }
     ::-webkit-scrollbar-track {
-      background: #02060E;
+      background: #0d1526;
     }
     ::-webkit-scrollbar-thumb {
-      background: #0356C5;
-      border: 2px solid #02060E;
+      background: #35507f;
+      border: 2px solid #0d1526;
       border-radius: 5px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: #1E6FFF;
+      background: #4a6ea8;
     }
     * {
       scrollbar-width: thin;
-      scrollbar-color: #0356C5 #02060E;
+      scrollbar-color: #35507f #0d1526;
     }
   }
-  
+
   @media (max-width: 767px) {
     .scrollbar-hide::-webkit-scrollbar {
       display: none;

@@ -58,3 +58,26 @@ Summarize goal, implemented changes, files touched, validation performed and act
 - Use a reviewer for meaningful risk/complexity, not every tiny change.
 - Treat passing tests as evidence only for the tested scope. Report checks that were unavailable.
 - Avoid concurrent edits to the same file. The coordinator integrates and owns the final diff.
+
+## Design & UI Skills
+
+Antes de criar, redesenhar ou revisar qualquer interface, consulte as Skills de design abaixo. Elas são complementares; cada uma responde por uma etapa:
+
+| Skill | Papel |
+| --- | --- |
+| `ui-ux-pro-max` | Direção de design e experiência: pesquisa de estilo, paletas, pares tipográficos, guidelines de UX e stacks. |
+| `design-taste-frontend` | Refinamento estético e identidade visual: copy, hierarquia, fotografias, acabamento anti-genérico. |
+| `frontend-design` | Implementação da interface: decisões tipográficas, layout, princípios antes de codar. |
+| `animate` | Animação e microinteração: escolher propriedades, curvas e durações; escrever a implementação. |
+
+Regras de uso:
+- **Consultar antes de codar.** Para qualquer módulo novo ou reformulação visual, leia primeiro a direção (`ui-ux-pro-max`) e o refinamento (`design-taste-frontend`) e só então implemente com `frontend-design`.
+- **Ordem de chamada:** direção/experiência → identidade estética → implementação → movimento. Evite pedir a mesma coisa a duas Skills ao mesmo tempo.
+- **Evitar diretrizes duplicadas.** Se duas Skills divergirem, prevaleça o design system já definido em `src/styles.css` e `README_DESIGN.md`; registre a decisão no PR.
+- **Mobile-first.** Toda interface nasce responsiva de 320 px para cima; mantenha alvos de toque de 44 px e não dependa de rolagem horizontal para funções essenciais.
+- **Nada de layout genérico de IA.** Recuse cartões idênticos com sombra suave universal, degrades decorativos e eyebrows em caixa alta sem função.
+- **Consistência de sistema.** Reutilize tokens semânticos e componentes de `src/components/ui`; não introduza nova paleta, fonte ou dependência de animação sem necessidade concreta.
+- **Animar com propósito.** Um momento orquestrado vale mais que efeitos espalhados; respeite `prefers-reduced-motion`.
+- **Escopo.** Preserve arquitetura e funcionalidades; não altere arquivos fora do pedido.
+
+

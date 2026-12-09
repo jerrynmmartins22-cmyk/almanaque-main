@@ -985,15 +985,15 @@ function CallCenterView() {
         className="hidden"
       />
 
-      <header className="border-b border-white/10 bg-[#02060E]/75 backdrop-blur-md sticky top-0 z-50">
+      <header className="border-b border-white/10 bg-background/75 backdrop-blur-md sticky top-0 z-50">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3">
           <div className="flex items-center gap-2.5 md:gap-4 min-w-0">
             <Link to="/callcenter" className="flex items-center gap-2 md:gap-3 min-w-0">
-              <div className="flex h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-lg bg-primary/20 ring-1 ring-primary/40 glow-blue shrink-0">
+              <div className="flex h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-lg bg-primary/20 ring-1 ring-primary/40 shrink-0">
                 <Network className="h-3.5 w-3.5 md:h-4 md:w-4 text-primary" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-xs md:text-sm font-bold tracking-wider neon-text text-white truncate">
+                <h1 className="text-xs md:text-sm font-bold tracking-wider text-white truncate">
                   ESTRUTURA · NOC PON
                 </h1>
                 <p className="text-[10px] text-blue-300/80 font-mono uppercase tracking-widest hidden sm:block">
@@ -1009,12 +1009,12 @@ function CallCenterView() {
               variant="outline"
               size="sm"
               onClick={() => setGlobalSearchOpen(true)}
-              className="h-9 px-3 gap-2 text-xs font-medium border-white/[0.1] bg-[#111827] text-slate-200 hover:bg-slate-800 hover:text-white"
+              className="h-9 px-3 gap-2 text-xs font-medium border-white/[0.1] bg-card text-slate-200 hover:bg-slate-800 hover:text-white"
               title="Buscar cliente, PPPoE, Serial, MAC ou rua em todas as PONs (Ctrl+K)"
             >
               <Search className="h-3.5 w-3.5 text-slate-400" />
               <span className="hidden sm:inline">Buscar na rede...</span>
-              <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-[#0B1120] border border-white/[0.1] rounded text-slate-400">
+              <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-surface-sunken border border-white/[0.1] rounded text-slate-400">
                 Ctrl+K
               </kbd>
             </Button>
@@ -1061,7 +1061,7 @@ function CallCenterView() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-9 px-3 gap-1.5 text-xs font-medium border-white/[0.1] bg-[#111827] text-slate-200 hover:bg-slate-800 hover:text-white"
+                  className="h-9 px-3 gap-1.5 text-xs font-medium border-white/[0.1] bg-card text-slate-200 hover:bg-slate-800 hover:text-white"
                 >
                   <Settings2 className="h-3.5 w-3.5 text-slate-400" />
                   <span className="hidden sm:inline">Dados / Config</span>
@@ -1069,7 +1069,7 @@ function CallCenterView() {
                 </Button>
               </PopoverTrigger>
               <PopoverContent
-                className="w-64 bg-[#111827] border border-white/[0.1] p-2 text-slate-200 text-xs space-y-1 shadow-xl"
+                className="w-64 bg-card border border-white/[0.1] p-2 text-slate-200 text-xs space-y-1 shadow-xl"
                 align="end"
               >
                 <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1118,7 +1118,7 @@ function CallCenterView() {
                 {showChangePin && (
                   <form
                     onSubmit={handleChangePin}
-                    className="p-2 rounded-md bg-[#0B1120] border border-white/[0.08] space-y-2"
+                    className="p-2 rounded-md bg-surface-sunken border border-white/[0.08] space-y-2"
                   >
                     <Input
                       type="password"
@@ -1126,7 +1126,7 @@ function CallCenterView() {
                       placeholder="Novo PIN (mín. 4 dígitos)"
                       value={newPin}
                       onChange={(e) => setNewPin(e.target.value)}
-                      className="h-8 text-xs bg-[#111827] border-white/[0.1] font-mono"
+                      className="h-8 text-xs bg-card border-white/[0.1] font-mono"
                     />
                     <Button
                       type="submit"
@@ -1370,20 +1370,23 @@ function CallCenterView() {
                   (() => {
                     if (isMassiveOutage) {
                       return (
-                        <div className="p-4 rounded-2xl bg-rose-950/40 border-2 border-rose-500 text-rose-100 shadow-lg flex items-start gap-3">
-                          <div className="p-2 rounded-xl bg-rose-500/20 text-rose-400 shrink-0">
-                            <ShieldAlert className="h-6 w-6" />
+                        <div
+                          role="alert"
+                          className="flex items-start gap-3 rounded-lg border border-[color:var(--status-critical)]/45 bg-[color:var(--status-critical)]/[0.07] p-4 text-foreground"
+                        >
+                          <div className="shrink-0 rounded-md border border-[color:var(--status-critical)]/40 p-2 text-[color:var(--status-critical)]">
+                            <ShieldAlert className="h-5 w-5" aria-hidden="true" />
                           </div>
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-extrabold text-sm sm:text-base tracking-tight text-white uppercase">
-                                🚨 Diagnóstico da PON (Estrutura): Falha Coletiva / Rompimento
+                              <span className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
+                                Diagnóstico da PON (Estrutura): Falha Coletiva / Rompimento
                               </span>
                               <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono text-xs font-bold">
                                 {stats.offline} de {stats.total} OFF ({offlineRate.toFixed(0)}%)
                               </span>
                             </div>
-                            <p className="text-xs sm:text-sm text-rose-200/90 leading-relaxed">
+                            <p className="text-sm leading-relaxed text-muted-foreground">
                               Alto volume de pontos sem sinal simultaneamente nesta porta PON.
                               <strong> Ação da Estrutura:</strong> Priorizar inspeção de cabo
                               tronco, splitter de 1º nível ou fusão de derivação nas ruas listadas
@@ -1396,21 +1399,24 @@ function CallCenterView() {
 
                     if (isOpticalDegraded) {
                       return (
-                        <div className="p-4 rounded-2xl bg-amber-950/40 border-2 border-amber-500 text-amber-100 shadow-md flex items-start gap-3">
-                          <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 shrink-0">
-                            <ShieldAlert className="h-6 w-6 text-amber-400" />
+                        <div
+                          role="alert"
+                          className="flex items-start gap-3 rounded-lg border border-[color:var(--status-warning)]/45 bg-[color:var(--status-warning)]/[0.07] p-4 text-foreground"
+                        >
+                          <div className="shrink-0 rounded-md border border-[color:var(--status-warning)]/40 p-2 text-[color:var(--status-warning)]">
+                            <ShieldAlert className="h-5 w-5" aria-hidden="true" />
                           </div>
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-extrabold text-sm sm:text-base tracking-tight text-white uppercase">
-                                ⚠️ Diagnóstico da PON (Estrutura): Sinal Alto / BIAS Fora do Padrão
+                              <span className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
+                                Diagnóstico da PON (Estrutura): Sinal Alto / BIAS Fora do Padrão
                               </span>
                               <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-mono text-xs font-bold">
                                 {stats.critical} Sinal Alto (&lt;-27 dBm) · {stats.biasAnomaly} BIAS
                                 &gt;16mA
                               </span>
                             </div>
-                            <p className="text-xs sm:text-sm text-amber-200/90 leading-relaxed">
+                            <p className="text-sm leading-relaxed text-muted-foreground">
                               Concentração de atenuação elevada ou corrente de BIAS anormal na PON.
                               Verifique o ranking de ruas abaixo para atuar diretamente nas
                               caixas/trechos afetados (conector sujo, dobra ou fusão atenuada).
@@ -1421,21 +1427,21 @@ function CallCenterView() {
                     }
 
                     return (
-                      <div className="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-500/50 text-emerald-100 flex items-start gap-3">
-                        <div className="p-1.5 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
-                          <CheckCircle2 className="h-5 w-5" />
+                      <div className="flex items-start gap-3 rounded-lg border border-[color:var(--status-online)]/40 bg-[color:var(--status-online)]/[0.06] p-4 text-foreground">
+                        <div className="shrink-0 rounded-md border border-[color:var(--status-online)]/40 p-2 text-[color:var(--status-online)]">
+                          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                         </div>
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-extrabold text-xs sm:text-sm text-white uppercase tracking-tight">
-                              ✓ Diagnóstico da PON (Estrutura): Rede Tronco Saudável
+                            <span className="text-sm font-semibold tracking-tight text-foreground">
+                              Diagnóstico da PON (Estrutura): Rede Tronco Saudável
                             </span>
                             <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold border border-emerald-500/30">
                               {stats.online} de {stats.total} ON (
                               {((stats.online / stats.total) * 100).toFixed(0)}%)
                             </span>
                           </div>
-                          <p className="text-xs text-emerald-200/80 leading-relaxed">
+                          <p className="text-sm leading-relaxed text-muted-foreground">
                             O tronco e a distribuição desta PON operam dentro do padrão. Caso
                             existam pontos isolados com sinal alto ou BIAS fora do padrão, eles
                             aparecem ordenados por rua abaixo.
