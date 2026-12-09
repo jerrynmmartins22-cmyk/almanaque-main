@@ -74,6 +74,8 @@ import {
   type PreventiveReport,
   type ClientTrend,
 } from "@/utils/preventive-analyzer";
+import { createUpdateRequestInDb } from "@/services/dataService";
+import { getBaseline, markInterventionStart, clearBaseline } from "@/utils/intervention-baseline";
 import { analyzeImprovement, formatImprovementWhatsApp } from "@/utils/improvement-analyzer";
 import { ImprovementPanel } from "@/components/tecnico/ImprovementPanel";
 import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
@@ -85,7 +87,7 @@ const FtthMapContainer = lazy(() =>
     default: m.FtthMapContainer,
   })),
 );
-import type { City, Analysis, ClientData } from "@/types/olt";
+import type { City, Analysis, ClientData, UpdateRequest } from "@/types/olt";
 
 export const Route = createFileRoute("/")({ component: TecnicoView });
 
@@ -102,8 +104,17 @@ export type FiberFilter =
   "ALL" | "LOS" | "CRITICAL" | "WARNING" | "HEALTHY" | "STEP_DROP" | "PREVENTIVE";
 
 export function TecnicoView() {
-  const { cities, analyses, setAnalyses, loading, syncing, lastSync, isOnline, syncNow } =
-    useNocData({ enableNetworkToasts: true });
+  const {
+    cities,
+    analyses,
+    setAnalyses,
+    loading,
+    syncing,
+    lastSync,
+    isOnline,
+    syncNow,
+    updateRequests,
+  } = useNocData({ enableNetworkToasts: true });
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
 
   // Seleção de infraestrutura
@@ -118,6 +129,10 @@ export function TecnicoView() {
   const [streetNumberRanges, setStreetNumberRanges] = useState<Record<string, string>>({});
   const [infraDrawerOpen, setInfraDrawerOpen] = useState(false);
   const [collapsedBuildings, setCollapsedBuildings] = useState<Record<string, boolean>>({});
+
+  // Versão do baseline de intervenção: incrementa ao marcar/limpar para
+  // reavaliar o relatório de melhoria com a referência nova.
+  const [baselineVersion, setBaselineVersion] = useState(0);
 
   // Contador de sincronizações concluídas: dispara o toast de atualização
   // recebida quando o callcenter grava nova telemetria enquanto o técnico
@@ -482,10 +497,80 @@ export function TecnicoView() {
   // =========================================================================
   // 4.5. RELATÓRIO DE MELHORIA ANTES × DEPOIS (pós-manutenção)
   // =========================================================================
+  const interventionBaseline = useMemo(() => {
+    if (!activeAnalysis) return null;
+    void baselineVersion; // dependência intencional: marcar/limpar reavalia
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    return getBaseline(analysisKey);
+  }, [activeAnalysis, baselineVersion]);
+
   const improvementReport = useMemo(() => {
     if (!activeAnalysis) return null;
-    return analyzeImprovement(activeAnalysis.clients || []);
-  }, [activeAnalysis]);
+    return analyzeImprovement(activeAnalysis.clients || [], {
+      baseline: interventionBaseline,
+    });
+  }, [activeAnalysis, interventionBaseline]);
+
+  const pendingUpdateRequest = useMemo(() => {
+    if (!activeAnalysis) return false;
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    return updateRequests.some((r) => r.analysisId === analysisKey && r.status === "pending");
+  }, [activeAnalysis, updateRequests]);
+
+  const handleRequestUpdate = async (note?: string) => {
+    if (!activeAnalysis || !currentCity || !currentOlt) return;
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    const focusedStreet =
+      viewMode === "STREETS" && search.trim()
+        ? streetGroups.find(
+            (g) =>
+              g.street.toLowerCase().includes(search.trim().toLowerCase()) ||
+              g.rawVariants.some((v) => v.toLowerCase().includes(search.trim().toLowerCase())),
+          )?.street
+        : undefined;
+
+    const request: UpdateRequest = {
+      id: `ur-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      analysisId: analysisKey,
+      ponLabel: `${currentCity.name} · ${currentOlt.name} · PON ${activeAnalysis.pon}`,
+      cityName: currentCity.name,
+      oltName: currentOlt.name,
+      pon: activeAnalysis.pon,
+      slot: activeAnalysis.slot,
+      streetFocus: focusedStreet,
+      note,
+      status: "pending",
+      requestedBy: "tecnico",
+      requestedAt: new Date().toISOString(),
+    };
+
+    const result = await createUpdateRequestInDb(request);
+    if (result === "ok") {
+      toast.success("Pedido enviado ao callcenter! Acompanhe o status nesta tela.");
+    } else if (result === "offline") {
+      toast.warning(
+        "Sem conexão com o banco — o pedido ficou salvo no aparelho. Reenvie quando voltar o sinal.",
+      );
+    } else {
+      toast.error("Não foi possível enviar o pedido. Verifique a conexão e tente de novo.");
+    }
+  };
+
+  const handleMarkInterventionStart = () => {
+    if (!activeAnalysis) return;
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    markInterventionStart(analysisKey, activeAnalysis.clients || []);
+    setBaselineVersion((v: number) => v + 1);
+    toast.success("Intervenção iniciada. O sinal atual ficou congelado como referência.");
+  };
+
+  const handleClearBaseline = () => {
+    if (!activeAnalysis) return;
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    clearBaseline(analysisKey);
+    setBaselineVersion((v: number) => v + 1);
+    toast.info("Referência de intervenção encerrada.");
+  };
 
   const shareImprovementResult = () => {
     if (!improvementReport || !activeAnalysis) return;
@@ -1747,6 +1832,11 @@ export function TecnicoView() {
                   syncing={syncing}
                   onRefresh={() => void syncNow(true)}
                   onShare={shareImprovementResult}
+                  onRequestUpdate={(note) => void handleRequestUpdate(note)}
+                  pendingRequest={pendingUpdateRequest}
+                  interventionStartedAt={interventionBaseline?.startedAt ?? null}
+                  onMarkInterventionStart={handleMarkInterventionStart}
+                  onClearBaseline={handleClearBaseline}
                 />
               )}
 

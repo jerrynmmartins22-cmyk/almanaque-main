@@ -1,12 +1,15 @@
 import {
   ArrowRight,
+  BellRing,
   CheckCircle2,
   Clock,
+  Flag,
   MapPin,
   RefreshCw,
   Send,
   TrendingUp,
   TriangleAlert,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OpticalPowerGauge } from "@/components/noc/OpticalPowerGauge";
@@ -22,6 +25,16 @@ interface ImprovementPanelProps {
   syncing: boolean;
   onRefresh: () => void;
   onShare: () => void;
+  /** Cria o pedido de atualização para o callcenter. */
+  onRequestUpdate: (note?: string) => void;
+  /** Existe um pedido pendente para esta PON. */
+  pendingRequest: boolean;
+  /** Momento ISO em que a intervenção começou (baseline marcado), se houver. */
+  interventionStartedAt?: string | null;
+  /** Marca o estado atual como baseline da intervenção. */
+  onMarkInterventionStart: () => void;
+  /** Descarta o baseline marcado (intervenção concluída). */
+  onClearBaseline: () => void;
 }
 
 const fmtDb = (n: number) => (n > 0 ? `+${n.toFixed(1)}` : n.toFixed(1));
@@ -54,6 +67,11 @@ export function ImprovementPanel({
   syncing,
   onRefresh,
   onShare,
+  onRequestUpdate,
+  pendingRequest,
+  interventionStartedAt,
+  onMarkInterventionStart,
+  onClearBaseline,
 }: ImprovementPanelProps) {
   const baselineLabel = formatTimestamp(report.baselineCapturedAt);
   const currentLabel = formatTimestamp(report.currentCapturedAt);
@@ -137,6 +155,128 @@ export function ImprovementPanel({
             Enviar resultado
           </Button>
         </div>
+      </div>
+
+      {/* Baseline de intervenção (P3) */}
+      <div
+        className={cn(
+          "flex flex-col gap-2 rounded-lg border p-3.5 sm:flex-row sm:items-center sm:justify-between",
+          sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
+        )}
+      >
+        <div className="flex items-start gap-2.5 text-xs">
+          <Flag
+            className={cn(
+              "mt-0.5 h-4 w-4 shrink-0",
+              interventionStartedAt ? "text-primary" : "text-muted-foreground",
+            )}
+            aria-hidden="true"
+          />
+          <div>
+            {interventionStartedAt ? (
+              <>
+                <span className="font-semibold text-foreground">Intervenção em andamento</span>
+                <p className="mt-0.5 text-muted-foreground">
+                  Referência congelada em{" "}
+                  <strong className="text-foreground">
+                    {new Date(interventionStartedAt).toLocaleString("pt-BR", {
+                      day: "2-digit",
+                      month: "2-digit",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </strong>
+                  . A comparação usa este momento como "antes".
+                </p>
+              </>
+            ) : (
+              <>
+                <span className="font-semibold text-foreground">
+                  Vai começar a manutenção agora?
+                </span>
+                <p className="mt-0.5 text-muted-foreground">
+                  Marque o início para congelar o sinal atual como referência. A comparação de
+                  melhoria passa a medir exatamente o que a sua intervenção ganhou.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+        {interventionStartedAt ? (
+          <Button
+            onClick={onClearBaseline}
+            variant="outline"
+            className="h-11 gap-2 text-xs font-semibold"
+            aria-label="Encerrar intervenção e descartar a referência congelada"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+            Encerrar
+          </Button>
+        ) : (
+          <Button
+            onClick={onMarkInterventionStart}
+            variant="outline"
+            className="h-11 gap-2 text-xs font-semibold"
+            aria-label="Marcar início da intervenção e congelar o sinal atual"
+          >
+            <Flag className="h-4 w-4" aria-hidden="true" />
+            Marcar início
+          </Button>
+        )}
+      </div>
+
+      {/* Pedido de atualização para o callcenter */}
+      <div
+        className={cn(
+          "flex flex-col gap-2 rounded-lg border p-3.5 sm:flex-row sm:items-center sm:justify-between",
+          pendingRequest
+            ? sunMode
+              ? "border-slate-300 bg-slate-100"
+              : "border-border bg-surface-sunken"
+            : sunMode
+              ? "border-amber-400/60 bg-amber-50"
+              : "border-[color:var(--status-warning)]/40 bg-[color:var(--status-warning)]/[0.06]",
+        )}
+      >
+        <div className="flex items-start gap-2.5 text-xs">
+          <BellRing
+            className={cn(
+              "mt-0.5 h-4 w-4 shrink-0",
+              pendingRequest ? "text-primary" : "text-[color:var(--status-warning)]",
+            )}
+            aria-hidden="true"
+          />
+          {pendingRequest ? (
+            <div>
+              <span className="font-semibold text-foreground">Pedido enviado ao callcenter</span>
+              <p className="mt-0.5 text-muted-foreground">
+                Aguarde a atualização da telemetria. Quando ela chegar, toque em{" "}
+                <strong className="text-foreground">Comparar agora</strong>.
+              </p>
+            </div>
+          ) : (
+            <div>
+              <span className="font-semibold text-foreground">
+                Pedir ao callcenter para atualizar esta PON
+              </span>
+              <p className="mt-0.5 text-muted-foreground">
+                Envia um card para a fila do callcenter com cidade, OLT e PON. Use ao terminar a
+                manutenção para receber a leitura nova.
+              </p>
+            </div>
+          )}
+        </div>
+        {!pendingRequest && (
+          <Button
+            onClick={() => onRequestUpdate()}
+            disabled={syncing}
+            className="h-11 gap-2 text-xs font-semibold"
+            aria-label="Pedir ao callcenter para atualizar a telemetria desta PON"
+          >
+            <Send className="h-4 w-4" aria-hidden="true" />
+            Pedir atualização
+          </Button>
+        )}
       </div>
 
       {/* Estado sem comparação possível */}

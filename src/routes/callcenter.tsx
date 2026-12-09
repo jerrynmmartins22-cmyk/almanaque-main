@@ -32,6 +32,7 @@ import {
   ChevronUp,
   MoreVertical,
   Clock,
+  BellRing,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,7 @@ import { SupabaseConfigDialog } from "@/components/noc/SupabaseConfigDialog";
 import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
 import { StructureStreetsRanking } from "@/components/noc/StructureStreetsRanking";
 import { WorkGroupPanel } from "@/components/noc/WorkGroupPanel";
+import { UpdateRequestQueue } from "@/components/noc/UpdateRequestQueue";
 import type {
   Analysis,
   TopsappRecord,
@@ -67,12 +69,14 @@ import type {
   Olt,
   Board,
   Port,
+  UpdateRequest,
 } from "@/types/olt";
 import {
   saveHierarchyToDb,
   saveAnalysisToDb,
   saveAllAnalysesToDb,
   deleteAnalysisFromDb,
+  completeUpdateRequestInDb,
   type WriteResult,
 } from "@/services/dataService";
 import { useNocData } from "@/hooks/useNocData";
@@ -113,7 +117,7 @@ function CallCenterView() {
   // Sessão real do Supabase Auth: sem ela o painel não lê dados pessoais nem grava.
   const [session, setSession] = useState<Session | null>(null);
 
-  const { cities, analyses, setCities, setAnalyses, syncNow } = useNocData({
+  const { cities, analyses, setCities, setAnalyses, syncNow, updateRequests } = useNocData({
     authScope: Boolean(session),
   });
   const search = Route.useSearch();
@@ -391,6 +395,54 @@ function CallCenterView() {
       });
     },
     [navigate],
+  );
+
+  // --- Fila de atualizações (pedidos do técnico de estrutura) ----------------
+  // Concluir/cancelar exige sessão: a policy de UPDATE da tabela update_requests
+  // só aceita `authenticated`. O técnico é avisado em tempo real pela assinatura
+  // de realtime em useNocData e compara o antes × depois.
+  const handleCompleteUpdateRequest = useCallback(
+    async (request: UpdateRequest) => {
+      if (!session) {
+        toast.error("Entre com sua conta do NOC para concluir pedidos.");
+        return;
+      }
+      const ok = await completeUpdateRequestInDb(
+        request.id,
+        "done",
+        session.user.email ?? "callcenter",
+      );
+      if (ok) {
+        toast.success(`Pedido de ${request.ponLabel} marcado como atualizado.`);
+        // O técnico é notificado pela assinatura de realtime; aqui atualizamos
+        // a própria fila do callcenter.
+        void syncNow(false);
+      } else {
+        toast.error("Não foi possível concluir o pedido. Verifique a conexão e tente de novo.");
+      }
+    },
+    [session, syncNow],
+  );
+
+  const handleCancelUpdateRequest = useCallback(
+    async (request: UpdateRequest) => {
+      if (!session) {
+        toast.error("Entre com sua conta do NOC para cancelar pedidos.");
+        return;
+      }
+      const ok = await completeUpdateRequestInDb(
+        request.id,
+        "cancelled",
+        session.user.email ?? "callcenter",
+      );
+      if (ok) {
+        toast.info(`Pedido de ${request.ponLabel} cancelado.`);
+        void syncNow(false);
+      } else {
+        toast.error("Não foi possível cancelar o pedido. Tente de novo.");
+      }
+    },
+    [session, syncNow],
   );
 
   const updateActive = (updater: (a: Analysis) => Analysis) => {
@@ -1184,6 +1236,15 @@ function CallCenterView() {
               drill={drill}
               onDrillChange={handleDrillChange}
             />
+            <UpdateRequestQueue
+              requests={updateRequests}
+              analyses={analyses}
+              onOpenAnalysis={openAnalysis}
+              onComplete={(r) => void handleCompleteUpdateRequest(r)}
+              onCancel={(r) => void handleCancelUpdateRequest(r)}
+              onRefresh={() => void syncNow(false)}
+              syncing={forceSyncing}
+            />
             <section className="rounded-2xl border border-cyan-500/20 bg-cyan-950/10 p-4 sm:p-6">
               <WorkGroupPanel analyses={analyses} />
             </section>
@@ -1291,6 +1352,42 @@ function CallCenterView() {
                     </div>
                   )}
                 </div>
+
+                {/* SOLICITAÇÃO DE ATUALIZAÇÃO PENDENTE PARA ESTA PON */}
+                {(() => {
+                  const activeKey = active.portId || active.id;
+                  const pendingReq = updateRequests.find(
+                    (r) => r.analysisId === activeKey && r.status === "pending",
+                  );
+                  if (!pendingReq) return null;
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color:var(--status-warning)]/40 bg-[color:var(--status-warning)]/[0.07] px-4 py-3">
+                      <div className="flex items-center gap-2.5 text-xs">
+                        <BellRing
+                          className="h-4 w-4 shrink-0 text-[color:var(--status-warning)]"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <span className="font-semibold text-foreground">
+                            Atualização solicitada
+                          </span>
+                          <span className="ml-1 text-muted-foreground">
+                            pela equipe de estrutura em {formatShortTime(pendingReq.requestedAt)}.
+                            Avise o técnico quando a telemetria estiver disponível.
+                          </span>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => handleCompleteUpdateRequest(pendingReq)}
+                        className="gap-1.5 text-xs font-semibold"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Marcar como atualizado
+                      </Button>
+                    </div>
+                  );
+                })()}
 
                 {/* BARRA DE FRESCOR DOS DADOS & UPLOADER RETRÁTIL */}
                 <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden">
