@@ -82,7 +82,7 @@ export function ImprovementPanel({
       {/* Cabeçalho explicativo do fluxo */}
       <div
         className={cn(
-          "flex items-start gap-2.5 rounded-lg border p-3.5 text-xs",
+          "flex items-start gap-2 rounded-lg border p-2.5 text-xs",
           sunMode
             ? "border-slate-300 bg-white text-slate-700"
             : "border-primary/35 bg-primary/[0.06] text-muted-foreground",
@@ -93,7 +93,7 @@ export function ImprovementPanel({
           <span className="font-semibold text-foreground">
             Verificação de melhoria — Antes × Depois
           </span>
-          <p className="mt-0.5 leading-relaxed">
+          <p className="mt-0.5 text-sm leading-relaxed">
             Ao fim da manutenção, peça ao callcenter para atualizar a telemetria desta PON e toque
             em <strong className="text-foreground">Comparar agora</strong>. A comparação usa a
             primeira leitura do histórico como "antes" e a leitura atual como "depois".
@@ -104,11 +104,11 @@ export function ImprovementPanel({
       {/* Ação principal: comparar (puxa os dados frescos do banco) */}
       <div
         className={cn(
-          "flex flex-col gap-2 rounded-lg border p-3.5 sm:flex-row sm:items-center sm:justify-between",
+          "flex flex-col gap-2 rounded-lg border p-2.5 sm:flex-row sm:items-center sm:justify-between",
           sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
         )}
       >
-        <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Clock className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
           <span>
             Última sincronização:{" "}
@@ -160,11 +160,11 @@ export function ImprovementPanel({
       {/* Baseline de intervenção (P3) */}
       <div
         className={cn(
-          "flex flex-col gap-2 rounded-lg border p-3.5 sm:flex-row sm:items-center sm:justify-between",
+          "flex flex-col gap-2 rounded-lg border p-2.5 sm:flex-row sm:items-start sm:justify-start",
           sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
         )}
       >
-        <div className="flex items-start gap-2.5 text-xs">
+        <div className="flex items-start gap-2 text-xs">
           <Flag
             className={cn(
               "mt-0.5 h-4 w-4 shrink-0",
@@ -302,7 +302,7 @@ export function ImprovementPanel({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div
               className={cn(
-                "rounded-lg border p-3",
+                "rounded-lg border p-2.5",
                 sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
               )}
             >
@@ -324,7 +324,7 @@ export function ImprovementPanel({
             </div>
             <div
               className={cn(
-                "rounded-lg border p-3",
+                "rounded-lg border p-2.5",
                 sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
               )}
             >
@@ -337,7 +337,7 @@ export function ImprovementPanel({
             </div>
             <div
               className={cn(
-                "rounded-lg border p-3",
+                "rounded-lg border p-2.5",
                 sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
               )}
             >
@@ -350,7 +350,7 @@ export function ImprovementPanel({
             </div>
             <div
               className={cn(
-                "rounded-lg border p-3",
+                "rounded-lg border p-2.5",
                 sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
               )}
             >
@@ -379,7 +379,7 @@ export function ImprovementPanel({
               <div
                 key={s.street}
                 className={cn(
-                  "rounded-lg border p-3.5",
+                  "rounded-lg border p-2.5",
                   sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
                 )}
               >

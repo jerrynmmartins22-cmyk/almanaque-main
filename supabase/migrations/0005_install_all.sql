@@ -311,6 +311,7 @@ begin
          telemetry_uploaded_at = coalesce(
            p_payload->>'telemetryUploadedAt', telemetry_uploaded_at
          ),
+         version = version + 1,
          updated_at = timezone('utc'::text, now())
    where id = p_id
   returning version, clients into current_version, current_data;
@@ -348,6 +349,7 @@ begin
 
   update public.hierarchy
      set data = p_data,
+         version = version + 1,
          updated_at = timezone('utc'::text, now())
    where id = 'current'
   returning version, data into current_version, current_data;
@@ -421,6 +423,48 @@ revoke all on function public.apply_hierarchy_update(integer, jsonb) from public
 
 grant execute on function public.apply_analysis_update(text, integer, jsonb) to authenticated;
 grant execute on function public.apply_hierarchy_update(integer, jsonb) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 5. Função de substituição completa da hierarquia (restauração / force-sync)
+--
+-- Assemelha-se a `replace_all_analyses`, mas para a tabela `hierarchy`.
+-- Usada quando o operador afirma que o estado local é o autoritativo.
+-- ---------------------------------------------------------------------------
+create or replace function public.replace_all_hierarchy(p_payload jsonb)
+returns integer
+language plpgsql
+security invoker
+as $$
+declare
+  v_count integer;
+  v_data jsonb;
+  v_version integer;
+begin
+  -- A hierarquia é um documento único (`id='current'`). O payload é o próprio
+  -- array de cidades (ou, para compatibilidade, um objeto {data, version}).
+  select
+    case
+      when jsonb_typeof(p_payload->0) = 'array' then p_payload
+      else coalesce(p_payload->'data', '[]'::jsonb)
+    end,
+    coalesce(nullif(p_payload->>'version', '')::integer, 1)
+  into v_data, v_version
+  from (select 1) dummy;
+
+  insert into public.hierarchy (id, data, version, updated_at)
+  values ('current', coalesce(v_data, '[]'::jsonb), v_version, timezone('utc'::text, now()))
+  on conflict (id) do update set
+    data = excluded.data,
+    version = excluded.version,
+    updated_at = excluded.updated_at;
+
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+revoke all on function public.replace_all_hierarchy(jsonb) from public;
+grant execute on function public.replace_all_hierarchy(jsonb) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Verificação manual após aplicar:
