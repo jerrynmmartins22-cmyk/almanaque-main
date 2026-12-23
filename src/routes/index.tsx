@@ -808,7 +808,7 @@ export function TecnicoView() {
       )}
 
       {/* CONTEÚDO PRINCIPAL - MOBILE-FIRST ERGONÔMICO */}
-      <main className="flex-1 px-3 sm:px-4 py-3 max-w-7xl mx-auto w-full space-y-3 pb-24 md:pb-16">
+      <main className="flex-1 px-3 sm:px-4 py-3 max-w-7xl mx-auto w-full space-y-3 pb-24 md:pb-16 min-h-[50vh]">
         {/* CABEÇALHO COMPACTO CLICÁVEL (Cidade • OLT • PON) -> ABRE BOTTOM SHEET */}
         <button
           type="button"
@@ -993,13 +993,13 @@ export function TecnicoView() {
         {activeAnalysis ? (
           <>
             {/* CHIPS HORIZONTAIS UNIFICADOS (RESUMO + FILTRO RÁPIDO, ALTURA >= 44px) */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1 touch-pan-x">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1 touch-pan-x">
               {(
                 [
                   { id: "ALL", label: "Todos", count: stats.total, dot: "bg-slate-300" },
                   {
                     id: "HEALTHY",
-                    label: "Sinal Normal",
+                    label: "Normal",
                     count: stats.good,
                     dot: "bg-emerald-400",
                   },
@@ -1026,7 +1026,7 @@ export function TecnicoView() {
                     key={chip.id}
                     type="button"
                     onClick={() => setFiberFilter(chip.id)}
-                    className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold shrink-0 inline-flex items-center gap-2 transition-colors active:scale-95 ${
+                    className={`min-h-[44px] px-2.5 sm:px-3.5 rounded-xl border text-[11px] sm:text-xs font-semibold shrink-0 inline-flex items-center gap-1.5 transition-colors active:scale-95 ${
                       isActive
                         ? sunMode
                           ? "bg-slate-900 text-white border-slate-900"
@@ -1036,10 +1036,10 @@ export function TecnicoView() {
                           : "bg-card border-white/[0.08] text-slate-200 hover:border-white/20"
                     }`}
                   >
-                    <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${chip.dot}`} />
+                    <span className={`h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0 ${chip.dot}`} />
                     <span>{chip.label}</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums ${
+                      className={`px-1.5 py-0.5 rounded-md text-[11px] sm:text-xs font-mono font-bold tabular-nums ${
                         isActive
                           ? sunMode
                             ? "bg-white/20 text-white"
@@ -1080,6 +1080,43 @@ export function TecnicoView() {
                   ✕
                 </button>
               )}
+            </div>
+
+            {/* CONTROLES DE VISÃO DA REDE (MOBILE - ABAS HORIZONTAIS) */}
+            <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-hide md:hidden">
+              {(
+                [
+                  { id: "STREETS", label: "Ruas", icon: MapPin },
+                  { id: "CASCADE", label: "Cascata", icon: Split },
+                  { id: "TOPOLOGY", label: "Topologia", icon: Layers },
+                  { id: "MAP", label: "Mapa", icon: Compass },
+                  { id: "PREVENTIVE", label: "Preventivo", icon: TrendingDown },
+                  { id: "IMPROVEMENT", label: "Melhorias", icon: UsersRound },
+                  { id: "CRITICAL", label: "Críticos", icon: ShieldAlert },
+                  { id: "WORKGROUPS", label: "Grupos", icon: FolderKanban },
+                ] as const
+              ).map((tab) => {
+                const active = viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setViewMode(tab.id)}
+                    className={`min-h-[44px] px-3 py-1.5 rounded-xl border shrink-0 text-xs font-semibold items-center gap-1.5 inline-flex transition-colors active:scale-95 ${
+                      active
+                        ? sunMode
+                          ? "bg-slate-900 text-white border-slate-900"
+                          : "bg-primary text-white border-primary font-bold"
+                        : sunMode
+                          ? "bg-white border-slate-300 text-slate-900 hover:bg-slate-100"
+                          : "bg-card border-white/[0.08] text-slate-200 hover:border-white/20"
+                    }`}
+                  >
+                    <tab.icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="leading-none">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* CONTROLES DE VISÃO DA REDE (DESKTOP / COMPACTO) */}
@@ -1164,44 +1201,42 @@ export function TecnicoView() {
                       className="bg-slate-900/70 border border-slate-800 rounded-xl overflow-hidden shadow-sm"
                     >
                       {/* CABEÇALHO DA RUA */}
-                      <div className="p-3.5 bg-slate-800/60 border-b border-slate-800 flex items-start justify-between gap-3 flex-wrap sm:flex-nowrap">
+                      <div className="p-3 bg-slate-800/50 border-b border-slate-800 flex items-start justify-between gap-2 flex-wrap sm:flex-nowrap">
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <MapPin className="h-5 w-5 text-emerald-400 shrink-0" />
-                            <h3 className="text-base sm:text-lg font-extrabold text-white tracking-tight">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <MapPin className="h-4 w-4 text-emerald-400 shrink-0" />
+                            <h3 className="text-sm sm:text-base font-extrabold text-white tracking-tight leading-snug">
                               {group.street}
                             </h3>
                             {group.isUnifiedCluster && (
                               <Badge
                                 variant="outline"
-                                className="text-xs px-2 py-0.5 border-sky-500/50 text-sky-300 bg-sky-950/50 font-mono font-semibold"
+                                className="text-[10px] px-1.5 py-0 border-sky-500/50 text-sky-300 bg-sky-950/50 font-mono font-semibold shrink-0"
                                 title={`Variações cadastrais unificadas nesta via física:\n• ${group.rawVariants.join("\n• ")}`}
                               >
-                                {group.rawVariants.length} variações unificadas
+                                {group.rawVariants.length} var.
                               </Badge>
                             )}
                             {group.buildingCount > 0 && (
                               <Badge
                                 variant="outline"
-                                className="text-xs px-2 py-0.5 border-indigo-500/50 text-indigo-300 bg-indigo-950/50 font-mono font-semibold flex items-center gap-1"
+                                className="text-[10px] px-1.5 py-0 border-indigo-500/50 text-indigo-300 bg-indigo-950/50 font-mono font-semibold shrink-0 flex items-center gap-0.5"
                               >
-                                <Building2 className="h-3 w-3 text-indigo-400" />
-                                {group.buildingCount === 1
-                                  ? "1 Prédio / Condomínio"
-                                  : `${group.buildingCount} Prédios`}
+                                <Building2 className="h-2.5 w-2.5 text-indigo-400 shrink-0" />
+                                {group.buildingCount === 1 ? "1 Prédio" : `${group.buildingCount} Prédios`}
                               </Badge>
                             )}
                           </div>
                           {group.neighborhood && (
-                            <p className="text-xs text-slate-300 uppercase font-mono mt-1 pl-7 flex items-center gap-2 flex-wrap">
-                              <span className="font-semibold text-slate-200">
+                            <p className="text-[10px] text-slate-400 uppercase font-mono mt-0.5 pl-6 flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-slate-300">
                                 {group.neighborhood} · {group.clients.length} casas na PON
                               </span>
                               {group.minDistance != null && group.maxDistance != null && (
-                                <span className="text-sky-400 font-mono flex items-center gap-1 font-semibold">
-                                  <Ruler className="h-3.5 w-3.5" />
+                                <span className="text-sky-400 font-mono flex items-center gap-0.5 font-semibold">
+                                  <Ruler className="h-3 w-3 shrink-0" />
                                   {group.minDistance}m ~ {group.maxDistance}m da OLT{" "}
-                                  {group.distanceSpan ? `(vão de ${group.distanceSpan}m)` : ""}
+                                  {group.distanceSpan ? `(vão ${group.distanceSpan}m)` : ""}
                                 </span>
                               )}
                             </p>
@@ -1996,11 +2031,12 @@ export function TecnicoView() {
               : "bg-slate-950/95 border-slate-800 text-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.65)]"
           }`}
         >
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 max-w-md mx-auto">
+          <div className="grid grid-cols-4 sm:grid-cols-8 gap-1 max-w-md mx-auto">
             {(
               [
                 { id: "STREETS", label: "Ruas", icon: MapPin, activeClass: "text-emerald-400" },
-                { id: "CASCADE", label: "Cascata", icon: Layers, activeClass: "text-emerald-400" },
+                { id: "CASCADE", label: "Cascata", icon: Split, activeClass: "text-emerald-400" },
+                { id: "TOPOLOGY", label: "Topo", icon: Layers, activeClass: "text-emerald-400" },
                 { id: "MAP", label: "Mapa", icon: Compass, activeClass: "text-emerald-400" },
                 {
                   id: "PREVENTIVE",

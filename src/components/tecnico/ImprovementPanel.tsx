@@ -302,7 +302,7 @@ export function ImprovementPanel({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div
               className={cn(
-                "rounded-lg border p-3",
+                "rounded-lg border p-2.5",
                 sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
               )}
             >
@@ -324,7 +324,7 @@ export function ImprovementPanel({
             </div>
             <div
               className={cn(
-                "rounded-lg border p-3",
+                "rounded-lg border p-2.5",
                 sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
               )}
             >
@@ -337,7 +337,7 @@ export function ImprovementPanel({
             </div>
             <div
               className={cn(
-                "rounded-lg border p-3",
+                "rounded-lg border p-2.5",
                 sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
               )}
             >
@@ -350,7 +350,7 @@ export function ImprovementPanel({
             </div>
             <div
               className={cn(
-                "rounded-lg border p-3",
+                "rounded-lg border p-2.5",
                 sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
               )}
             >
@@ -379,7 +379,7 @@ export function ImprovementPanel({
               <div
                 key={s.street}
                 className={cn(
-                  "rounded-lg border p-3.5",
+                  "rounded-lg border p-2.5",
                   sunMode ? "border-slate-300 bg-white" : "border-border bg-card",
                 )}
               >
