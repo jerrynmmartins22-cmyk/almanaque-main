@@ -2025,13 +2025,13 @@ export function TecnicoView() {
       {activeAnalysis && (
         <nav
           aria-label="Navegação rápida de campo"
-          className={`md:hidden fixed bottom-0 inset-x-0 z-40 border-t px-2 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] ${
+          className={`md:hidden fixed bottom-0 inset-x-0 z-40 border-t px-2 py-1 pb-[calc(0.375rem+env(safe-area-inset-bottom))] ${
             sunMode
               ? "bg-white border-slate-300 text-slate-900 shadow-[0_-4px_16px_rgba(15,23,42,0.1)]"
               : "bg-slate-950/95 border-slate-800 text-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.65)]"
           }`}
         >
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-1 max-w-md mx-auto">
+          <div className="grid grid-cols-8 gap-0.5 max-w-md mx-auto">
             {(
               [
                 { id: "STREETS", label: "Ruas", icon: MapPin, activeClass: "text-emerald-400" },
@@ -2071,7 +2071,7 @@ export function TecnicoView() {
                   key={item.id}
                   type="button"
                   onClick={() => setViewMode(item.id)}
-                  className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl text-xs font-semibold transition-colors active:scale-95 ${
+                  className={`flex flex-col items-center justify-center min-h-[40px] rounded-xl text-xs font-semibold transition-colors active:scale-95 ${
                     isActive
                       ? sunMode
                         ? "bg-slate-900 text-white"
@@ -2081,7 +2081,7 @@ export function TecnicoView() {
                         : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  <Icon className="h-4 w-4 mb-0.5" />
+                  <Icon className="h-3.5 w-3.5 mb-0" />
                   <span>{item.label}</span>
                 </button>
               );
