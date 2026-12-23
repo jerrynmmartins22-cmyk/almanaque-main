@@ -322,6 +322,43 @@ export async function saveHierarchyToDb(
   }
 }
 
+/**
+ * Substitui a hierarquia inteira na nuvem, ignorando a checagem de versão.
+ *
+ * Usada apenas por operações explicitamente destrutivas do usuário (restauração
+ * de backup e "Enviar tudo para a nuvem"): o operador afirma que o estado local
+ * é o autoritativo. Um conflito de versão seria um false negative nesses casos,
+ * porque o `apply_hierarchy_update` recusaria qualquer versão diferente da
+ * atual — incluindo a versão já salva localmente antes da gravação.
+ */
+export async function saveAllHierarchyToDb(cities: City[]): Promise<boolean> {
+  const supabase = getSupabase();
+  if (!supabase) return true;
+  if (!(await isAuthenticated())) {
+    console.warn("Salvar hierarquia exige sessão autenticada.");
+    return false;
+  }
+  if (cities.length === 0) return true;
+
+  try {
+    // A hierarquia é um documento único (`id='current'`); o `data` já é o array
+    // de cidades. Envia o array diretamente (ou o objeto {data, version} para
+    // compatibilidade com o SQL que aceita ambos os formatos).
+    const payload = cities;
+    const { data, error } = await supabase.rpc("replace_all_hierarchy", {
+      p_payload: payload,
+    });
+    if (error) {
+      console.error("Erro na substituição em lote de hierarquia no Supabase:", error.message);
+      return false;
+    }
+    return typeof data === "number" && data > 0;
+  } catch (err) {
+    console.error("Exceção ao salvar hierarquia em lote:", err);
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Análises — leitura
 // ---------------------------------------------------------------------------

@@ -93,7 +93,9 @@ export function UpdateRequestQueue({
   }, [requests]);
 
   const resolveAnalysis = (request: UpdateRequest): Analysis | undefined =>
-    analyses.find((a) => a.portId === request.analysisId || a.id === request.analysisId);
+    analyses.find(
+      (a) => a.id === request.analysisId || a.portId === request.analysisId,
+    );
 
   return (
     <section className="rounded-2xl border border-primary/25 bg-card/60 p-4 sm:p-5">

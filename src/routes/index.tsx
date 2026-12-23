@@ -513,13 +513,14 @@ export function TecnicoView() {
 
   const pendingUpdateRequest = useMemo(() => {
     if (!activeAnalysis) return false;
-    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
-    return updateRequests.some((r) => r.analysisId === analysisKey && r.status === "pending");
+    return updateRequests.some(
+      (r) => r.analysisId === activeAnalysis.id && r.status === "pending",
+    );
   }, [activeAnalysis, updateRequests]);
 
   const handleRequestUpdate = async (note?: string) => {
     if (!activeAnalysis || !currentCity || !currentOlt) return;
-    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    const analysisId = activeAnalysis.id;
     const focusedStreet =
       viewMode === "STREETS" && search.trim()
         ? streetGroups.find(
@@ -531,7 +532,7 @@ export function TecnicoView() {
 
     const request: UpdateRequest = {
       id: `ur-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      analysisId: analysisKey,
+      analysisId: analysisId,
       ponLabel: `${currentCity.name} · ${currentOlt.name} · PON ${activeAnalysis.pon}`,
       cityName: currentCity.name,
       oltName: currentOlt.name,

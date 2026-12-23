@@ -75,8 +75,10 @@ import {
   saveHierarchyToDb,
   saveAnalysisToDb,
   saveAllAnalysesToDb,
+  saveAllHierarchyToDb,
   deleteAnalysisFromDb,
   completeUpdateRequestInDb,
+  getHierarchyVersion,
   type WriteResult,
 } from "@/services/dataService";
 import { useNocData } from "@/hooks/useNocData";
@@ -299,10 +301,18 @@ function CallCenterView() {
         setCities(newCities);
         setAnalyses(newAnalyses);
 
-        await Promise.all([
-          saveHierarchyToDb(newCities, { expectedVersion: 0 }),
-          saveAllAnalysesToDb(newAnalyses),
-        ]);
+        // Restauração de backup: substituição explícita do estado remoto. Usa
+        // `replace_all_*` (sem checagem de versão) porque a versão local da
+        // hierarquia pode estar desatualizada e o `apply_hierarchy_update`
+        // recusaria a gravação por conflito — mesmo que o estado local seja o
+        // autoritativo nesse momento.
+        const okH = await saveAllHierarchyToDb(newCities);
+        const okA = await saveAllAnalysesToDb(newAnalyses);
+        if (!okH || !okA) {
+          toast.warning(
+            "Backup carregado localmente, mas não foi possível sincronizar a nuvem. Verifique sua conexão.",
+          );
+        }
 
         toast.success(
           `Backup restaurado! ${newCities.length} cidades e ${newAnalyses.length} análises carregadas.`,
@@ -333,17 +343,18 @@ function CallCenterView() {
     setForceSyncing(true);
     toast.info("Enviando todos os dados locais para a nuvem Supabase...");
     try {
-      const okH = (await saveHierarchyToDb(cities, { expectedVersion: 0 })).status;
+      // "Enviar tudo" é uma operação explicitamente destrutiva: o operador pede
+      // que o estado local prevaleça na nuvem. Usa replace_all sem checagem de
+      // versão para evitar false positives de conflito.
+      const okH = await saveAllHierarchyToDb(cities);
       const okA = await saveAllAnalysesToDb(analyses);
-      if (okH === "ok" && okA) {
+      if (okH && okA) {
         toast.success(
           "Todos os dados foram salvos no Supabase! O técnico já pode visualizar no celular.",
         );
-      } else if (okH === "conflict") {
-        toast.warning("A hierarquia mudou em outra sessão. Recarregue e reenvie.");
-      } else if (okH !== "ok" && !okA) {
+      } else if (!okH && !okA) {
         toast.error("Falha ao salvar hierarquia e análises no Supabase. Verifique o console.");
-      } else if (okH !== "ok") {
+      } else if (!okH) {
         toast.error("Falha ao salvar hierarquia de cidades no Supabase.");
       } else {
         toast.error("Falha ao salvar análises das PONs no Supabase.");
@@ -470,6 +481,15 @@ function CallCenterView() {
       return result;
     }
     if (result.status === "conflict") {
+      // Atualiza a versão local com a do servidor para que a próxima tentativa
+      // use o expectedVersion correto, evitando conflitos repetidos.
+      setAnalyses((prev) =>
+        prev.map((a) =>
+          a.id === analysis.id
+            ? { ...a, version: result.serverVersion ?? result.version }
+            : a,
+        ),
+      );
       toast.warning(
         "Outra sessão alterou esta PON. Recarregue para ver a versão mais recente antes de gravar.",
         { duration: 8000 },
@@ -545,7 +565,12 @@ function CallCenterView() {
     });
 
     // Persiste origem e destino. `persistAnalysis` já trata ok, conflito e erro.
-    void persistAnalysis(updatedSource).then((_) => persistAnalysis(updatedTarget));
+    // O target só é persistido após a fonte confirmada, evitando sobrescrita
+    // silenciosa quando o alvo já existe com versão diferente no servidor.
+    void persistAnalysis(updatedSource).then(async (srcResult) => {
+      if (srcResult.status !== "ok") return;
+      await persistAnalysis(updatedTarget);
+    });
 
     toast.success(
       `${moving.length} ONU${moving.length > 1 ? "s migradas" : " migrada"} para ${target.olt.name} · Slot ${target.board.slot} · PON ${target.port.portNumber}`,
