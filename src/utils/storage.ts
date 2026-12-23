@@ -1,5 +1,5 @@
 import { get, set } from "idb-keyval";
-import type { Analysis, City, WorkGroup } from "@/types/olt";
+import type { Analysis, City, WorkGroup, UpdateRequest } from "@/types/olt";
 
 const KEY_ANALYSES = "olt-analyses";
 const KEY_ANALYSES_PUBLIC = "olt-analyses-public";
@@ -165,3 +165,43 @@ export async function saveWorkGroupsAsync(list: WorkGroup[]): Promise<void> {
     console.warn("Erro ao salvar grupos de trabalho no IndexedDB:", err);
   }
 }
+
+// ---- UpdateRequests ---------------------------------------------------------
+const KEY_UPDATE_REQUESTS = "noc-update-requests";
+
+export function loadUpdateRequests(): UpdateRequest[] {
+  return readLocalStorage<UpdateRequest[]>(KEY_UPDATE_REQUESTS, []);
+}
+
+export function saveUpdateRequests(list: UpdateRequest[]): void {
+  if (typeof window === "undefined") return;
+  void set(KEY_UPDATE_REQUESTS, list).catch((err) => {
+    console.warn("Falha ao gravar pedidos de atualização no IndexedDB:", err);
+  });
+  try {
+    localStorage.setItem(KEY_UPDATE_REQUESTS, JSON.stringify(list));
+  } catch {
+    // quota exceeded
+  }
+}
+
+export async function loadUpdateRequestsAsync(): Promise<UpdateRequest[]> {
+  if (typeof window === "undefined") return [];
+  try {
+    const fromIdb = await get<UpdateRequest[]>(KEY_UPDATE_REQUESTS);
+    if (Array.isArray(fromIdb)) return fromIdb;
+    return loadUpdateRequests();
+  } catch {
+    return loadUpdateRequests();
+  }
+}
+
+export async function saveUpdateRequestsAsync(list: UpdateRequest[]): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await set(KEY_UPDATE_REQUESTS, list);
+  } catch (err) {
+    console.warn("Erro ao salvar pedidos de atualização no IndexedDB:", err);
+  }
+}
+

@@ -65,7 +65,8 @@ function pickCurrentRx(c: ClientData): number {
  * Extrai o baseline de um cliente: a leitura mais antiga do telemetryHistory
  * que tenha RX válido. Sem histórico comparável, retorna 0.
  */
-function pickBaselineRx(c: ClientData): number {
+function pickBaselineRx(c: ClientData, custom: Record<string, number> | null): number {
+  if (custom && c.id in custom) return custom[c.id];
   const history = c.telemetryHistory || [];
   // Histórico é gravado em ordem crescente; o baseline é o primeiro válido.
   for (const rec of history) {
@@ -75,7 +76,12 @@ function pickBaselineRx(c: ClientData): number {
   return 0;
 }
 
-function pickBaselineCapturedAt(c: ClientData): string | null {
+function pickBaselineCapturedAt(
+  c: ClientData,
+  custom: Record<string, number> | null,
+  customStartedAt: string | null,
+): string | null {
+  if (custom && c.id in custom) return customStartedAt;
   const history = c.telemetryHistory || [];
   for (const rec of history) {
     const rx = rec.onuRxPower || rec.oltReceivePower || 0;
@@ -84,7 +90,20 @@ function pickBaselineCapturedAt(c: ClientData): string | null {
   return null;
 }
 
-export function analyzeImprovement(clients: ClientData[]): ImprovementReport {
+export interface ImprovementOptions {
+  /**
+   * Baseline de intervenção (P3): quando o técnico marcou "início de
+   * intervenção", o RX congelado por ONU vence a primeira leitura genérica
+   * do histórico.
+   */
+  baseline?: { startedAt: string; rxByClient: Record<string, number> } | null;
+}
+
+export function analyzeImprovement(
+  clients: ClientData[],
+  options: ImprovementOptions = {},
+): ImprovementReport {
+  const customBaseline = options.baseline?.rxByClient ?? null;
   const streetsMap = new Map<
     string,
     {
@@ -104,7 +123,7 @@ export function analyzeImprovement(clients: ClientData[]): ImprovementReport {
 
   for (const c of clients) {
     const currentRx = pickCurrentRx(c);
-    const baselineRx = pickBaselineRx(c);
+    const baselineRx = pickBaselineRx(c, customBaseline);
     const hasComparison = baselineRx !== 0 && baselineRx !== currentRx;
 
     const deltaDb = hasComparison ? Number((currentRx - baselineRx).toFixed(2)) : 0;
@@ -128,7 +147,7 @@ export function analyzeImprovement(clients: ClientData[]): ImprovementReport {
       if (recovered || cameBackOnline) recoveredTotal++;
     }
 
-    const baselineAt = pickBaselineCapturedAt(c);
+    const baselineAt = pickBaselineCapturedAt(c, customBaseline, options.baseline?.startedAt ?? null);
     if (baselineAt && (!baselineCapturedAt || baselineAt < baselineCapturedAt)) {
       baselineCapturedAt = baselineAt;
     }

@@ -311,6 +311,7 @@ begin
          telemetry_uploaded_at = coalesce(
            p_payload->>'telemetryUploadedAt', telemetry_uploaded_at
          ),
+         version = version + 1,
          updated_at = timezone('utc'::text, now())
    where id = p_id
   returning version, clients into current_version, current_data;
@@ -348,6 +349,7 @@ begin
 
   update public.hierarchy
      set data = p_data,
+         version = version + 1,
          updated_at = timezone('utc'::text, now())
    where id = 'current'
   returning version, data into current_version, current_data;
@@ -421,6 +423,48 @@ revoke all on function public.apply_hierarchy_update(integer, jsonb) from public
 
 grant execute on function public.apply_analysis_update(text, integer, jsonb) to authenticated;
 grant execute on function public.apply_hierarchy_update(integer, jsonb) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 5. Função de substituição completa da hierarquia (restauração / force-sync)
+--
+-- Assemelha-se a `replace_all_analyses`, mas para a tabela `hierarchy`.
+-- Usada quando o operador afirma que o estado local é o autoritativo.
+-- ---------------------------------------------------------------------------
+create or replace function public.replace_all_hierarchy(p_payload jsonb)
+returns integer
+language plpgsql
+security invoker
+as $$
+declare
+  v_count integer;
+  v_data jsonb;
+  v_version integer;
+begin
+  -- A hierarquia é um documento único (`id='current'`). O payload é o próprio
+  -- array de cidades (ou, para compatibilidade, um objeto {data, version}).
+  select
+    case
+      when jsonb_typeof(p_payload->0) = 'array' then p_payload
+      else coalesce(p_payload->'data', '[]'::jsonb)
+    end,
+    coalesce(nullif(p_payload->>'version', '')::integer, 1)
+  into v_data, v_version
+  from (select 1) dummy;
+
+  insert into public.hierarchy (id, data, version, updated_at)
+  values ('current', coalesce(v_data, '[]'::jsonb), v_version, timezone('utc'::text, now()))
+  on conflict (id) do update set
+    data = excluded.data,
+    version = excluded.version,
+    updated_at = excluded.updated_at;
+
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+revoke all on function public.replace_all_hierarchy(jsonb) from public;
+grant execute on function public.replace_all_hierarchy(jsonb) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Verificação manual após aplicar:
@@ -725,6 +769,69 @@ end $$;
 -- 8. BACKFILL obrigatorio
 -- ---------------------------------------------------------------------------
 update public.analyses set clients = clients;
+
+select tablename, policyname, cmd
+from pg_policies
+where schemaname = 'public'
+order by tablename, policyname;
+
+-- ---------------------------------------------------------------------------
+-- 0007 (0007_update_requests.sql)
+-- ---------------------------------------------------------------------------
+create table if not exists public.update_requests (
+  id text primary key,
+  analysis_id text not null,
+  pon_label text not null,
+  city_name text,
+  olt_name text,
+  pon integer,
+  slot integer,
+  street_focus text,
+  note text,
+  status text not null default 'pending' check (status in ('pending', 'done', 'cancelled')),
+  requested_by text not null default 'tecnico',
+  requested_at timestamptz not null default timezone('utc'::text, now()),
+  completed_at timestamptz,
+  completed_by text
+);
+
+create index if not exists idx_update_requests_status
+  on public.update_requests (status, requested_at desc);
+create index if not exists idx_update_requests_analysis
+  on public.update_requests (analysis_id);
+
+alter table public.update_requests enable row level security;
+
+drop policy if exists "Leitura das solicitacoes de atualizacao" on public.update_requests;
+create policy "Leitura das solicitacoes de atualizacao" on public.update_requests
+  for select using (true);
+
+drop policy if exists "Tecnico cria solicitacao" on public.update_requests;
+create policy "Tecnico cria solicitacao" on public.update_requests
+  for insert with check (true);
+
+drop policy if exists "Callcenter atualiza solicitacao" on public.update_requests;
+create policy "Callcenter atualiza solicitacao" on public.update_requests
+  for update using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
+drop policy if exists "Callcenter exclui solicitacao" on public.update_requests;
+create policy "Callcenter exclui solicitacao" on public.update_requests
+  for delete using (auth.role() = 'authenticated');
+
+revoke update, delete on public.update_requests from anon;
+grant select, insert on public.update_requests to anon, authenticated;
+grant update, delete on public.update_requests to authenticated;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and tablename = 'update_requests'
+  ) then
+    alter publication supabase_realtime add table public.update_requests;
+  end if;
+end $$;
 
 select tablename, policyname, cmd
 from pg_policies

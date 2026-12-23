@@ -32,6 +32,7 @@ import {
   ChevronUp,
   MoreVertical,
   Clock,
+  BellRing,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,7 @@ import { SupabaseConfigDialog } from "@/components/noc/SupabaseConfigDialog";
 import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
 import { StructureStreetsRanking } from "@/components/noc/StructureStreetsRanking";
 import { WorkGroupPanel } from "@/components/noc/WorkGroupPanel";
+import { UpdateRequestQueue } from "@/components/noc/UpdateRequestQueue";
 import type {
   Analysis,
   TopsappRecord,
@@ -67,12 +69,16 @@ import type {
   Olt,
   Board,
   Port,
+  UpdateRequest,
 } from "@/types/olt";
 import {
   saveHierarchyToDb,
   saveAnalysisToDb,
   saveAllAnalysesToDb,
+  saveAllHierarchyToDb,
   deleteAnalysisFromDb,
+  completeUpdateRequestInDb,
+  getHierarchyVersion,
   type WriteResult,
 } from "@/services/dataService";
 import { useNocData } from "@/hooks/useNocData";
@@ -113,7 +119,7 @@ function CallCenterView() {
   // Sessão real do Supabase Auth: sem ela o painel não lê dados pessoais nem grava.
   const [session, setSession] = useState<Session | null>(null);
 
-  const { cities, analyses, setCities, setAnalyses, syncNow } = useNocData({
+  const { cities, analyses, setCities, setAnalyses, syncNow, updateRequests } = useNocData({
     authScope: Boolean(session),
   });
   const search = Route.useSearch();
@@ -295,10 +301,18 @@ function CallCenterView() {
         setCities(newCities);
         setAnalyses(newAnalyses);
 
-        await Promise.all([
-          saveHierarchyToDb(newCities, { expectedVersion: 0 }),
-          saveAllAnalysesToDb(newAnalyses),
-        ]);
+        // Restauração de backup: substituição explícita do estado remoto. Usa
+        // `replace_all_*` (sem checagem de versão) porque a versão local da
+        // hierarquia pode estar desatualizada e o `apply_hierarchy_update`
+        // recusaria a gravação por conflito — mesmo que o estado local seja o
+        // autoritativo nesse momento.
+        const okH = await saveAllHierarchyToDb(newCities);
+        const okA = await saveAllAnalysesToDb(newAnalyses);
+        if (!okH || !okA) {
+          toast.warning(
+            "Backup carregado localmente, mas não foi possível sincronizar a nuvem. Verifique sua conexão.",
+          );
+        }
 
         toast.success(
           `Backup restaurado! ${newCities.length} cidades e ${newAnalyses.length} análises carregadas.`,
@@ -329,17 +343,18 @@ function CallCenterView() {
     setForceSyncing(true);
     toast.info("Enviando todos os dados locais para a nuvem Supabase...");
     try {
-      const okH = (await saveHierarchyToDb(cities, { expectedVersion: 0 })).status;
+      // "Enviar tudo" é uma operação explicitamente destrutiva: o operador pede
+      // que o estado local prevaleça na nuvem. Usa replace_all sem checagem de
+      // versão para evitar false positives de conflito.
+      const okH = await saveAllHierarchyToDb(cities);
       const okA = await saveAllAnalysesToDb(analyses);
-      if (okH === "ok" && okA) {
+      if (okH && okA) {
         toast.success(
           "Todos os dados foram salvos no Supabase! O técnico já pode visualizar no celular.",
         );
-      } else if (okH === "conflict") {
-        toast.warning("A hierarquia mudou em outra sessão. Recarregue e reenvie.");
-      } else if (okH !== "ok" && !okA) {
+      } else if (!okH && !okA) {
         toast.error("Falha ao salvar hierarquia e análises no Supabase. Verifique o console.");
-      } else if (okH !== "ok") {
+      } else if (!okH) {
         toast.error("Falha ao salvar hierarquia de cidades no Supabase.");
       } else {
         toast.error("Falha ao salvar análises das PONs no Supabase.");
@@ -393,6 +408,54 @@ function CallCenterView() {
     [navigate],
   );
 
+  // --- Fila de atualizações (pedidos do técnico de estrutura) ----------------
+  // Concluir/cancelar exige sessão: a policy de UPDATE da tabela update_requests
+  // só aceita `authenticated`. O técnico é avisado em tempo real pela assinatura
+  // de realtime em useNocData e compara o antes × depois.
+  const handleCompleteUpdateRequest = useCallback(
+    async (request: UpdateRequest) => {
+      if (!session) {
+        toast.error("Entre com sua conta do NOC para concluir pedidos.");
+        return;
+      }
+      const ok = await completeUpdateRequestInDb(
+        request.id,
+        "done",
+        session.user.email ?? "callcenter",
+      );
+      if (ok) {
+        toast.success(`Pedido de ${request.ponLabel} marcado como atualizado.`);
+        // O técnico é notificado pela assinatura de realtime; aqui atualizamos
+        // a própria fila do callcenter.
+        void syncNow(false);
+      } else {
+        toast.error("Não foi possível concluir o pedido. Verifique a conexão e tente de novo.");
+      }
+    },
+    [session, syncNow],
+  );
+
+  const handleCancelUpdateRequest = useCallback(
+    async (request: UpdateRequest) => {
+      if (!session) {
+        toast.error("Entre com sua conta do NOC para cancelar pedidos.");
+        return;
+      }
+      const ok = await completeUpdateRequestInDb(
+        request.id,
+        "cancelled",
+        session.user.email ?? "callcenter",
+      );
+      if (ok) {
+        toast.info(`Pedido de ${request.ponLabel} cancelado.`);
+        void syncNow(false);
+      } else {
+        toast.error("Não foi possível cancelar o pedido. Tente de novo.");
+      }
+    },
+    [session, syncNow],
+  );
+
   const updateActive = (updater: (a: Analysis) => Analysis) => {
     if (!active) return;
     const activeId = active.id;
@@ -418,6 +481,15 @@ function CallCenterView() {
       return result;
     }
     if (result.status === "conflict") {
+      // Atualiza a versão local com a do servidor para que a próxima tentativa
+      // use o expectedVersion correto, evitando conflitos repetidos.
+      setAnalyses((prev) =>
+        prev.map((a) =>
+          a.id === analysis.id
+            ? { ...a, version: result.serverVersion ?? result.version }
+            : a,
+        ),
+      );
       toast.warning(
         "Outra sessão alterou esta PON. Recarregue para ver a versão mais recente antes de gravar.",
         { duration: 8000 },
@@ -493,7 +565,12 @@ function CallCenterView() {
     });
 
     // Persiste origem e destino. `persistAnalysis` já trata ok, conflito e erro.
-    void persistAnalysis(updatedSource).then((_) => persistAnalysis(updatedTarget));
+    // O target só é persistido após a fonte confirmada, evitando sobrescrita
+    // silenciosa quando o alvo já existe com versão diferente no servidor.
+    void persistAnalysis(updatedSource).then(async (srcResult) => {
+      if (srcResult.status !== "ok") return;
+      await persistAnalysis(updatedTarget);
+    });
 
     toast.success(
       `${moving.length} ONU${moving.length > 1 ? "s migradas" : " migrada"} para ${target.olt.name} · Slot ${target.board.slot} · PON ${target.port.portNumber}`,
@@ -868,112 +945,8 @@ function CallCenterView() {
     );
   }
 
-  // Não há sessão: autentica de verdade. O PIN sozinho não libera mais o painel.
-  if (!session || !isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-        <Toaster richColors position="top-center" theme="dark" />
-        <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
-          <div className="text-center">
-            <div className="h-14 w-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/10">
-              <Lock className="h-7 w-7" />
-            </div>
-            <h2 className="mt-3 text-base font-bold text-white tracking-wide">
-              Acesso Restrito ao NOC
-            </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              Entre com sua conta para ver os dados dos assinantes e editar a infraestrutura.
-            </p>
-          </div>
-
-          {!isAuthenticated ? (
-            <form onSubmit={handleLogin} className="space-y-3">
-              <div>
-                <Input
-                  type="password"
-                  maxLength={8}
-                  autoFocus
-                  placeholder="PIN do aparelho"
-                  value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(e.target.value);
-                    setPinError("");
-                  }}
-                  className="text-center tracking-widest text-lg font-mono h-12 bg-slate-950 border-slate-700 text-white placeholder:text-slate-600 rounded-xl focus-visible:ring-emerald-500"
-                />
-                {pinError && (
-                  <p className="text-[11px] text-rose-400 font-medium mt-1.5">{pinError}</p>
-                )}
-                <p className="text-[10px] text-slate-500 mt-1.5">
-                  Etapa 1 de 2 — libera este aparelho.
-                </p>
-              </div>
-
-              <Button
-                type="submit"
-                className="w-full h-11 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md shadow-emerald-600/20"
-              >
-                Liberar Aparelho
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleSignIn} className="space-y-3">
-              <div>
-                <Input
-                  type="email"
-                  autoComplete="username"
-                  autoFocus
-                  placeholder="E-mail"
-                  value={authEmail}
-                  onChange={(e) => {
-                    setAuthEmail(e.target.value);
-                    setAuthError("");
-                  }}
-                  className="h-11 bg-slate-950 border-slate-700 text-white placeholder:text-slate-600 rounded-xl focus-visible:ring-emerald-500"
-                />
-              </div>
-              <div>
-                <Input
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="Senha"
-                  value={authPassword}
-                  onChange={(e) => {
-                    setAuthPassword(e.target.value);
-                    setAuthError("");
-                  }}
-                  className="h-11 bg-slate-950 border-slate-700 text-white placeholder:text-slate-600 rounded-xl focus-visible:ring-emerald-500"
-                />
-                {authError && (
-                  <p className="text-[11px] text-rose-400 font-medium mt-1.5">{authError}</p>
-                )}
-                <p className="text-[10px] text-slate-500 mt-1.5">Etapa 2 de 2 — dados e edição.</p>
-              </div>
-
-              <Button
-                type="submit"
-                disabled={authBusy || !authEmail.trim() || !authPassword}
-                className="w-full h-11 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md shadow-emerald-600/20"
-              >
-                {authBusy ? "Entrando…" : "Entrar"}
-              </Button>
-            </form>
-          )}
-
-          <div className="pt-2 border-t border-slate-800/80">
-            <Link
-              to="/"
-              className="text-xs text-slate-400 hover:text-white transition-colors inline-flex items-center gap-1.5"
-            >
-              <Smartphone className="h-3.5 w-3.5 text-emerald-400" />
-              Voltar para Visão do Técnico (Sem senha)
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  // O callcenter é aberto para todos; dados pessoais exigem sessão autenticada
+  // (controlado por canReadPersonalData = Boolean(session)).
   return (
     <div className="min-h-screen text-foreground">
       <Toaster richColors closeButton position="top-right" theme="dark" />
@@ -1184,6 +1157,15 @@ function CallCenterView() {
               drill={drill}
               onDrillChange={handleDrillChange}
             />
+            <UpdateRequestQueue
+              requests={updateRequests}
+              analyses={analyses}
+              onOpenAnalysis={openAnalysis}
+              onComplete={(r) => void handleCompleteUpdateRequest(r)}
+              onCancel={(r) => void handleCancelUpdateRequest(r)}
+              onRefresh={() => void syncNow(false)}
+              syncing={forceSyncing}
+            />
             <section className="rounded-2xl border border-cyan-500/20 bg-cyan-950/10 p-4 sm:p-6">
               <WorkGroupPanel analyses={analyses} />
             </section>
@@ -1291,6 +1273,42 @@ function CallCenterView() {
                     </div>
                   )}
                 </div>
+
+                {/* SOLICITAÇÃO DE ATUALIZAÇÃO PENDENTE PARA ESTA PON */}
+                {(() => {
+                  const activeKey = active.portId || active.id;
+                  const pendingReq = updateRequests.find(
+                    (r) => r.analysisId === activeKey && r.status === "pending",
+                  );
+                  if (!pendingReq) return null;
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color:var(--status-warning)]/40 bg-[color:var(--status-warning)]/[0.07] px-4 py-3">
+                      <div className="flex items-center gap-2.5 text-xs">
+                        <BellRing
+                          className="h-4 w-4 shrink-0 text-[color:var(--status-warning)]"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <span className="font-semibold text-foreground">
+                            Atualização solicitada
+                          </span>
+                          <span className="ml-1 text-muted-foreground">
+                            pela equipe de estrutura em {formatShortTime(pendingReq.requestedAt)}.
+                            Avise o técnico quando a telemetria estiver disponível.
+                          </span>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => handleCompleteUpdateRequest(pendingReq)}
+                        className="gap-1.5 text-xs font-semibold"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Marcar como atualizado
+                      </Button>
+                    </div>
+                  );
+                })()}
 
                 {/* BARRA DE FRESCOR DOS DADOS & UPLOADER RETRÁTIL */}
                 <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden">

@@ -5,14 +5,16 @@ import {
   fetchHierarchyFromDb,
   fetchAnalysesFromDb,
   fetchWorkGroupsFromDb,
+  fetchUpdateRequestsFromDb,
   subscribeToRealtimeUpdates,
 } from "@/services/dataService";
-import type { Analysis, City } from "@/types/olt";
+import type { Analysis, City, UpdateRequest } from "@/types/olt";
 
 export const NOC_QUERY_KEYS = {
   hierarchy: ["noc", "hierarchy"] as const,
   analyses: ["noc", "analyses"] as const,
   workGroups: ["noc", "workGroups"] as const,
+  updateRequests: ["noc", "updateRequests"] as const,
 };
 
 interface UseNocDataOptions {
@@ -61,6 +63,15 @@ export function useNocData(options: UseNocDataOptions = {}) {
     refetchOnWindowFocus: false,
   });
 
+  // Fila de pedidos de atualização: a mesma para técnico e callcenter.
+  // staleTime curto: o card do callcenter precisa refletir pedidos novos rápido.
+  const updateRequestsQuery = useQuery({
+    queryKey: NOC_QUERY_KEYS.updateRequests,
+    queryFn: fetchUpdateRequestsFromDb,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+  });
+
   const syncNow = useCallback(
     async (showToast = false) => {
       try {
@@ -68,6 +79,7 @@ export function useNocData(options: UseNocDataOptions = {}) {
           queryClient.refetchQueries({ queryKey: [...NOC_QUERY_KEYS.hierarchy, scope] }),
           queryClient.refetchQueries({ queryKey: [...NOC_QUERY_KEYS.analyses, scope] }),
           queryClient.refetchQueries({ queryKey: [...NOC_QUERY_KEYS.workGroups, scope] }),
+          queryClient.refetchQueries({ queryKey: NOC_QUERY_KEYS.updateRequests }),
         ]);
         setLastSync(new Date());
         if (showToast) {
@@ -111,6 +123,9 @@ export function useNocData(options: UseNocDataOptions = {}) {
         void queryClient.invalidateQueries({ queryKey: [...NOC_QUERY_KEYS.hierarchy, scope] });
         setLastSync(new Date());
       },
+      () => {
+        void queryClient.invalidateQueries({ queryKey: NOC_QUERY_KEYS.updateRequests });
+      },
     );
 
     return () => {
@@ -142,6 +157,7 @@ export function useNocData(options: UseNocDataOptions = {}) {
     cities: hierarchyQuery.data ?? [],
     analyses: analysesQuery.data ?? [],
     workGroups: workGroupsQuery.data ?? [],
+    updateRequests: updateRequestsQuery.data ?? [],
     setCities,
     setAnalyses,
     loading: hierarchyQuery.isLoading || analysesQuery.isLoading,

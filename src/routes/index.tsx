@@ -74,6 +74,8 @@ import {
   type PreventiveReport,
   type ClientTrend,
 } from "@/utils/preventive-analyzer";
+import { createUpdateRequestInDb } from "@/services/dataService";
+import { getBaseline, markInterventionStart, clearBaseline } from "@/utils/intervention-baseline";
 import { analyzeImprovement, formatImprovementWhatsApp } from "@/utils/improvement-analyzer";
 import { ImprovementPanel } from "@/components/tecnico/ImprovementPanel";
 import { GlobalSearchDialog } from "@/components/noc/GlobalSearchDialog";
@@ -85,7 +87,7 @@ const FtthMapContainer = lazy(() =>
     default: m.FtthMapContainer,
   })),
 );
-import type { City, Analysis, ClientData } from "@/types/olt";
+import type { City, Analysis, ClientData, UpdateRequest } from "@/types/olt";
 
 export const Route = createFileRoute("/")({ component: TecnicoView });
 
@@ -102,8 +104,17 @@ export type FiberFilter =
   "ALL" | "LOS" | "CRITICAL" | "WARNING" | "HEALTHY" | "STEP_DROP" | "PREVENTIVE";
 
 export function TecnicoView() {
-  const { cities, analyses, setAnalyses, loading, syncing, lastSync, isOnline, syncNow } =
-    useNocData({ enableNetworkToasts: true });
+  const {
+    cities,
+    analyses,
+    setAnalyses,
+    loading,
+    syncing,
+    lastSync,
+    isOnline,
+    syncNow,
+    updateRequests,
+  } = useNocData({ enableNetworkToasts: true });
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
 
   // Seleção de infraestrutura
@@ -118,6 +129,10 @@ export function TecnicoView() {
   const [streetNumberRanges, setStreetNumberRanges] = useState<Record<string, string>>({});
   const [infraDrawerOpen, setInfraDrawerOpen] = useState(false);
   const [collapsedBuildings, setCollapsedBuildings] = useState<Record<string, boolean>>({});
+
+  // Versão do baseline de intervenção: incrementa ao marcar/limpar para
+  // reavaliar o relatório de melhoria com a referência nova.
+  const [baselineVersion, setBaselineVersion] = useState(0);
 
   // Contador de sincronizações concluídas: dispara o toast de atualização
   // recebida quando o callcenter grava nova telemetria enquanto o técnico
@@ -482,10 +497,81 @@ export function TecnicoView() {
   // =========================================================================
   // 4.5. RELATÓRIO DE MELHORIA ANTES × DEPOIS (pós-manutenção)
   // =========================================================================
+  const interventionBaseline = useMemo(() => {
+    if (!activeAnalysis) return null;
+    void baselineVersion; // dependência intencional: marcar/limpar reavalia
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    return getBaseline(analysisKey);
+  }, [activeAnalysis, baselineVersion]);
+
   const improvementReport = useMemo(() => {
     if (!activeAnalysis) return null;
-    return analyzeImprovement(activeAnalysis.clients || []);
-  }, [activeAnalysis]);
+    return analyzeImprovement(activeAnalysis.clients || [], {
+      baseline: interventionBaseline,
+    });
+  }, [activeAnalysis, interventionBaseline]);
+
+  const pendingUpdateRequest = useMemo(() => {
+    if (!activeAnalysis) return false;
+    return updateRequests.some(
+      (r) => r.analysisId === activeAnalysis.id && r.status === "pending",
+    );
+  }, [activeAnalysis, updateRequests]);
+
+  const handleRequestUpdate = async (note?: string) => {
+    if (!activeAnalysis || !currentCity || !currentOlt) return;
+    const analysisId = activeAnalysis.id;
+    const focusedStreet =
+      viewMode === "STREETS" && search.trim()
+        ? streetGroups.find(
+            (g) =>
+              g.street.toLowerCase().includes(search.trim().toLowerCase()) ||
+              g.rawVariants.some((v) => v.toLowerCase().includes(search.trim().toLowerCase())),
+          )?.street
+        : undefined;
+
+    const request: UpdateRequest = {
+      id: `ur-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      analysisId: analysisId,
+      ponLabel: `${currentCity.name} · ${currentOlt.name} · PON ${activeAnalysis.pon}`,
+      cityName: currentCity.name,
+      oltName: currentOlt.name,
+      pon: activeAnalysis.pon,
+      slot: activeAnalysis.slot,
+      streetFocus: focusedStreet,
+      note,
+      status: "pending",
+      requestedBy: "tecnico",
+      requestedAt: new Date().toISOString(),
+    };
+
+    const result = await createUpdateRequestInDb(request);
+    if (result === "ok") {
+      toast.success("Pedido enviado ao callcenter! Acompanhe o status nesta tela.");
+    } else if (result === "offline") {
+      toast.warning(
+        "Sem conexão com o banco — o pedido ficou salvo no aparelho. Reenvie quando voltar o sinal.",
+      );
+    } else {
+      toast.error("Não foi possível enviar o pedido. Verifique a conexão e tente de novo.");
+    }
+  };
+
+  const handleMarkInterventionStart = () => {
+    if (!activeAnalysis) return;
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    markInterventionStart(analysisKey, activeAnalysis.clients || []);
+    setBaselineVersion((v: number) => v + 1);
+    toast.success("Intervenção iniciada. O sinal atual ficou congelado como referência.");
+  };
+
+  const handleClearBaseline = () => {
+    if (!activeAnalysis) return;
+    const analysisKey = activeAnalysis.portId || activeAnalysis.id;
+    clearBaseline(analysisKey);
+    setBaselineVersion((v: number) => v + 1);
+    toast.info("Referência de intervenção encerrada.");
+  };
 
   const shareImprovementResult = () => {
     if (!improvementReport || !activeAnalysis) return;
@@ -722,7 +808,7 @@ export function TecnicoView() {
       )}
 
       {/* CONTEÚDO PRINCIPAL - MOBILE-FIRST ERGONÔMICO */}
-      <main className="flex-1 px-3 sm:px-4 py-3 max-w-7xl mx-auto w-full space-y-3 pb-24 md:pb-16">
+      <main className="flex-1 px-3 sm:px-4 py-3 max-w-7xl mx-auto w-full space-y-3 pb-24 md:pb-16 min-h-[50vh]">
         {/* CABEÇALHO COMPACTO CLICÁVEL (Cidade • OLT • PON) -> ABRE BOTTOM SHEET */}
         <button
           type="button"
@@ -907,13 +993,13 @@ export function TecnicoView() {
         {activeAnalysis ? (
           <>
             {/* CHIPS HORIZONTAIS UNIFICADOS (RESUMO + FILTRO RÁPIDO, ALTURA >= 44px) */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1 touch-pan-x">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1 touch-pan-x">
               {(
                 [
                   { id: "ALL", label: "Todos", count: stats.total, dot: "bg-slate-300" },
                   {
                     id: "HEALTHY",
-                    label: "Sinal Normal",
+                    label: "Normal",
                     count: stats.good,
                     dot: "bg-emerald-400",
                   },
@@ -940,7 +1026,7 @@ export function TecnicoView() {
                     key={chip.id}
                     type="button"
                     onClick={() => setFiberFilter(chip.id)}
-                    className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold shrink-0 inline-flex items-center gap-2 transition-colors active:scale-95 ${
+                    className={`min-h-[44px] px-2.5 sm:px-3.5 rounded-xl border text-[11px] sm:text-xs font-semibold shrink-0 inline-flex items-center gap-1.5 transition-colors active:scale-95 ${
                       isActive
                         ? sunMode
                           ? "bg-slate-900 text-white border-slate-900"
@@ -950,10 +1036,10 @@ export function TecnicoView() {
                           : "bg-card border-white/[0.08] text-slate-200 hover:border-white/20"
                     }`}
                   >
-                    <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${chip.dot}`} />
+                    <span className={`h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0 ${chip.dot}`} />
                     <span>{chip.label}</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums ${
+                      className={`px-1.5 py-0.5 rounded-md text-[11px] sm:text-xs font-mono font-bold tabular-nums ${
                         isActive
                           ? sunMode
                             ? "bg-white/20 text-white"
@@ -994,6 +1080,43 @@ export function TecnicoView() {
                   ✕
                 </button>
               )}
+            </div>
+
+            {/* CONTROLES DE VISÃO DA REDE (MOBILE - ABAS HORIZONTAIS) */}
+            <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-hide md:hidden">
+              {(
+                [
+                  { id: "STREETS", label: "Ruas", icon: MapPin },
+                  { id: "CASCADE", label: "Cascata", icon: Split },
+                  { id: "TOPOLOGY", label: "Topologia", icon: Layers },
+                  { id: "MAP", label: "Mapa", icon: Compass },
+                  { id: "PREVENTIVE", label: "Preventivo", icon: TrendingDown },
+                  { id: "IMPROVEMENT", label: "Melhorias", icon: UsersRound },
+                  { id: "CRITICAL", label: "Críticos", icon: ShieldAlert },
+                  { id: "WORKGROUPS", label: "Grupos", icon: FolderKanban },
+                ] as const
+              ).map((tab) => {
+                const active = viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setViewMode(tab.id)}
+                    className={`min-h-[44px] px-3 py-1.5 rounded-xl border shrink-0 text-xs font-semibold items-center gap-1.5 inline-flex transition-colors active:scale-95 ${
+                      active
+                        ? sunMode
+                          ? "bg-slate-900 text-white border-slate-900"
+                          : "bg-primary text-white border-primary font-bold"
+                        : sunMode
+                          ? "bg-white border-slate-300 text-slate-900 hover:bg-slate-100"
+                          : "bg-card border-white/[0.08] text-slate-200 hover:border-white/20"
+                    }`}
+                  >
+                    <tab.icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="leading-none">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* CONTROLES DE VISÃO DA REDE (DESKTOP / COMPACTO) */}
@@ -1078,44 +1201,42 @@ export function TecnicoView() {
                       className="bg-slate-900/70 border border-slate-800 rounded-xl overflow-hidden shadow-sm"
                     >
                       {/* CABEÇALHO DA RUA */}
-                      <div className="p-3.5 bg-slate-800/60 border-b border-slate-800 flex items-start justify-between gap-3 flex-wrap sm:flex-nowrap">
+                      <div className="p-3 bg-slate-800/50 border-b border-slate-800 flex items-start justify-between gap-2 flex-wrap sm:flex-nowrap">
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <MapPin className="h-5 w-5 text-emerald-400 shrink-0" />
-                            <h3 className="text-base sm:text-lg font-extrabold text-white tracking-tight">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <MapPin className="h-4 w-4 text-emerald-400 shrink-0" />
+                            <h3 className="text-sm sm:text-base font-extrabold text-white tracking-tight leading-snug">
                               {group.street}
                             </h3>
                             {group.isUnifiedCluster && (
                               <Badge
                                 variant="outline"
-                                className="text-xs px-2 py-0.5 border-sky-500/50 text-sky-300 bg-sky-950/50 font-mono font-semibold"
+                                className="text-[10px] px-1.5 py-0 border-sky-500/50 text-sky-300 bg-sky-950/50 font-mono font-semibold shrink-0"
                                 title={`Variações cadastrais unificadas nesta via física:\n• ${group.rawVariants.join("\n• ")}`}
                               >
-                                {group.rawVariants.length} variações unificadas
+                                {group.rawVariants.length} var.
                               </Badge>
                             )}
                             {group.buildingCount > 0 && (
                               <Badge
                                 variant="outline"
-                                className="text-xs px-2 py-0.5 border-indigo-500/50 text-indigo-300 bg-indigo-950/50 font-mono font-semibold flex items-center gap-1"
+                                className="text-[10px] px-1.5 py-0 border-indigo-500/50 text-indigo-300 bg-indigo-950/50 font-mono font-semibold shrink-0 flex items-center gap-0.5"
                               >
-                                <Building2 className="h-3 w-3 text-indigo-400" />
-                                {group.buildingCount === 1
-                                  ? "1 Prédio / Condomínio"
-                                  : `${group.buildingCount} Prédios`}
+                                <Building2 className="h-2.5 w-2.5 text-indigo-400 shrink-0" />
+                                {group.buildingCount === 1 ? "1 Prédio" : `${group.buildingCount} Prédios`}
                               </Badge>
                             )}
                           </div>
                           {group.neighborhood && (
-                            <p className="text-xs text-slate-300 uppercase font-mono mt-1 pl-7 flex items-center gap-2 flex-wrap">
-                              <span className="font-semibold text-slate-200">
+                            <p className="text-[10px] text-slate-400 uppercase font-mono mt-0.5 pl-6 flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-slate-300">
                                 {group.neighborhood} · {group.clients.length} casas na PON
                               </span>
                               {group.minDistance != null && group.maxDistance != null && (
-                                <span className="text-sky-400 font-mono flex items-center gap-1 font-semibold">
-                                  <Ruler className="h-3.5 w-3.5" />
+                                <span className="text-sky-400 font-mono flex items-center gap-0.5 font-semibold">
+                                  <Ruler className="h-3 w-3 shrink-0" />
                                   {group.minDistance}m ~ {group.maxDistance}m da OLT{" "}
-                                  {group.distanceSpan ? `(vão de ${group.distanceSpan}m)` : ""}
+                                  {group.distanceSpan ? `(vão ${group.distanceSpan}m)` : ""}
                                 </span>
                               )}
                             </p>
@@ -1747,6 +1868,11 @@ export function TecnicoView() {
                   syncing={syncing}
                   onRefresh={() => void syncNow(true)}
                   onShare={shareImprovementResult}
+                  onRequestUpdate={(note) => void handleRequestUpdate(note)}
+                  pendingRequest={pendingUpdateRequest}
+                  interventionStartedAt={interventionBaseline?.startedAt ?? null}
+                  onMarkInterventionStart={handleMarkInterventionStart}
+                  onClearBaseline={handleClearBaseline}
                 />
               )}
 
@@ -1899,17 +2025,18 @@ export function TecnicoView() {
       {activeAnalysis && (
         <nav
           aria-label="Navegação rápida de campo"
-          className={`md:hidden fixed bottom-0 inset-x-0 z-40 border-t px-2 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] ${
+          className={`md:hidden fixed bottom-0 inset-x-0 z-40 border-t px-2 py-1 pb-[calc(0.375rem+env(safe-area-inset-bottom))] ${
             sunMode
               ? "bg-white border-slate-300 text-slate-900 shadow-[0_-4px_16px_rgba(15,23,42,0.1)]"
               : "bg-slate-950/95 border-slate-800 text-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.65)]"
           }`}
         >
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 max-w-md mx-auto">
+          <div className="grid grid-cols-8 gap-0.5 max-w-md mx-auto">
             {(
               [
                 { id: "STREETS", label: "Ruas", icon: MapPin, activeClass: "text-emerald-400" },
-                { id: "CASCADE", label: "Cascata", icon: Layers, activeClass: "text-emerald-400" },
+                { id: "CASCADE", label: "Cascata", icon: Split, activeClass: "text-emerald-400" },
+                { id: "TOPOLOGY", label: "Topo", icon: Layers, activeClass: "text-emerald-400" },
                 { id: "MAP", label: "Mapa", icon: Compass, activeClass: "text-emerald-400" },
                 {
                   id: "PREVENTIVE",
@@ -1944,7 +2071,7 @@ export function TecnicoView() {
                   key={item.id}
                   type="button"
                   onClick={() => setViewMode(item.id)}
-                  className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl text-xs font-semibold transition-colors active:scale-95 ${
+                  className={`flex flex-col items-center justify-center min-h-[40px] rounded-xl text-xs font-semibold transition-colors active:scale-95 ${
                     isActive
                       ? sunMode
                         ? "bg-slate-900 text-white"
@@ -1954,7 +2081,7 @@ export function TecnicoView() {
                         : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  <Icon className="h-4 w-4 mb-0.5" />
+                  <Icon className="h-3.5 w-3.5 mb-0" />
                   <span>{item.label}</span>
                 </button>
               );
